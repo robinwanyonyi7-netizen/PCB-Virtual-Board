@@ -2,6 +2,7 @@
 // The pictures are drawn as SVG in the same style as the chips on the board (dark body, notch, silver pins).
 import { COMPONENTS, isSimulable, type ComponentDef } from './components';
 import { IC_INFO } from './icinfo';
+import { NEW_IDS } from './whatsnew';
 
 const W = 160, H = 84, PIN = '#b8b8b8';
 const esc = (s: string) => s.replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' } as Record<string, string>)[c]);
@@ -76,8 +77,9 @@ export function initICPicker({ bar, select, chipTool, onPick }: PickerOpts) {
   Object.keys(COMPONENTS).filter(isSimulable).forEach(id => { const c = COMPONENTS[id].category; if (!byCat.has(c)) byCat.set(c, []); byCat.get(c)!.push(id); });
   const tile = (id: string) => {
     const d = COMPONENTS[id], info = IC_INFO[id];
-    return `<button type="button" class="icp-tile" data-id="${esc(id)}" aria-pressed="false">`
-      + `<span class="icp-img">${thumb(d)}</span><span class="icp-name">${esc(short(d))}</span><span class="icp-pkg">${esc(d.package)}</span>`
+    const hay = [id, d.name, d.category, d.package, d.subtype, info?.what, info?.use, ...d.pins.map(p => p.name)].join(' ').toLowerCase();
+    return `<button type="button" class="icp-tile" data-id="${esc(id)}" data-hay="${esc(hay)}" aria-pressed="false">`
+      + `<span class="icp-img">${thumb(d)}</span><span class="icp-name">${esc(short(d))}${NEW_IDS.has(id) ? ' <em class="icp-new">New</em>' : ''}</span><span class="icp-pkg">${esc(d.package)}</span>`
       + `<span class="icp-what">${esc(info?.what ?? d.subtype)}</span>`
       + (info ? `<span class="icp-use"><b>Used for:</b> ${esc(info.use)}</span>` : '') + `</button>`;
   };
@@ -88,11 +90,25 @@ export function initICPicker({ bar, select, chipTool, onPick }: PickerOpts) {
 
   const panel = document.createElement('section');
   panel.id = 'icpicker'; panel.hidden = true;
-  panel.innerHTML = `<div class="icp-head"><div>Choose a chip <span>Pick one, then click a hole on the board</span></div><button type="button" class="icp-x" aria-label="Close" title="Close">✕</button></div><div class="icp-body">${sections}</div>`;
+  panel.innerHTML = `<div class="icp-head"><div>Choose a chip <span>Pick one, then click a hole on the board</span></div><input type="search" class="icp-search" placeholder="Search chips: name, function, pin…" aria-label="Search chips" autocomplete="off" spellcheck="false"><button type="button" class="icp-x" aria-label="Close" title="Close">✕</button></div><div class="icp-body">${sections}<p class="icp-none" hidden>No chips match. Try a shorter word, like "nor", "count" or "5 v".</p></div>`;
   bar.after(panel);
   const body = panel.querySelector<HTMLElement>('.icp-body')!;
   const tiles = [...panel.querySelectorAll<HTMLButtonElement>('.icp-tile')];
 
+  const search = panel.querySelector<HTMLInputElement>('.icp-search')!, none = panel.querySelector<HTMLElement>('.icp-none')!;
+  const groups = [...panel.querySelectorAll<HTMLDetailsElement>('details')];
+  const visible = () => tiles.filter(t => !t.hidden);
+  const filter = () => { // every word typed must appear somewhere in the chip's name, description, use or pin names
+    const words = search.value.toLowerCase().split(/\s+/).filter(Boolean);
+    tiles.forEach(t => { t.hidden = !words.every(w => t.dataset.hay!.includes(w)); });
+    groups.forEach(g => { const n = g.querySelectorAll('.icp-tile:not([hidden])').length; g.hidden = n === 0; if (words.length) g.open = true; g.querySelector('small')!.textContent = String(n); });
+    none.hidden = visible().length > 0;
+  };
+  search.addEventListener('input', filter);
+  search.addEventListener('keydown', e => {
+    if (e.key === 'Enter') { const first = visible()[0]; if (first?.dataset.id) { e.preventDefault(); pick(first.dataset.id); } }
+    else if (e.key === 'Escape' && search.value) { search.value = ''; filter(); e.preventDefault(); e.stopPropagation(); } // first Esc clears the search, the next closes the gallery
+  });
   const icBtn = document.createElement('button'); // shows the current chip and opens the gallery
   icBtn.type = 'button'; icBtn.title = 'Choose a chip'; icBtn.setAttribute('aria-haspopup', 'true'); icBtn.setAttribute('aria-expanded', 'false');
   select.after(icBtn); select.style.display = 'none';
@@ -101,8 +117,9 @@ export function initICPicker({ bar, select, chipTool, onPick }: PickerOpts) {
   const open = () => {
     panel.hidden = false; icBtn.setAttribute('aria-expanded', 'true'); refresh();
     const t = tiles.find(x => x.dataset.id === current); if (t) body.scrollTop = Math.max(0, t.offsetTop - 60);
+    search.focus({ preventScroll: true });
   };
-  const close = () => { panel.hidden = true; icBtn.setAttribute('aria-expanded', 'false'); };
+  const close = () => { search.value = ''; filter(); panel.hidden = true; icBtn.setAttribute('aria-expanded', 'false'); };
   const pick = (id: string) => {
     current = id; select.value = id; select.dispatchEvent(new Event('change'));
     chipTool.click(); // switch to the Chip tool (this also re-opens the panel, so close it after)

@@ -3,6 +3,7 @@ import { solve, segCurrents } from './solver';
 import { initGraph } from './graph';
 import { COMPONENTS, placeHoles, isSimulable } from './components';
 import { initICPicker } from './icpicker';
+import { initWhatsNew } from './whatsnew';
 import '@fontsource/barlow/latin-400.css'; import '@fontsource/barlow/latin-500.css'; import '@fontsource/barlow/latin-600.css'; // site fonts, bundled by Vite (no external requests)
 import '@fontsource/chakra-petch/latin-600.css'; import '@fontsource/chakra-petch/latin-700.css';
 const P = 22, X0 = 30, MY0 = 92, NS = 'http://www.w3.org/2000/svg';
@@ -83,6 +84,7 @@ bar.append(icSel);
 initICPicker({ bar, select: icSel, chipTool: bar.querySelectorAll('button')[tools.indexOf('IC')] as HTMLButtonElement, onPick: id => { // image gallery replaces the visible dropdown (icSel stays, hidden, as the value placeIC reads)
   const d = COMPONENTS[id]; out.textContent = `${d.name} selected. ` + (d.package.startsWith('DIP') ? 'Click a main-board hole: pin 1 goes there and the chip straddles the centre gap.' : 'Click a main-board hole: its pins go in the next holes to the right, in the same row.');
 } });
+{ const header = document.querySelector<HTMLElement>('header'); if (header) initWhatsNew(header); } // "What's new" pop-up + header button
 const potIn = document.createElement('input'); // wiper slider, shown while a potentiometer is selected
 potIn.type = 'range'; potIn.min = '0'; potIn.max = '100'; potIn.step = '1'; potIn.title = 'Potentiometer wiper position (% from end A)'; potIn.style.cssText = 'display:none;width:130px;padding:0;margin:0 8px';
 bar.append(potIn);
