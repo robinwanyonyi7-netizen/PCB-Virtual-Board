@@ -28,18 +28,21 @@ const esc = (s: string) => s.replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;
 export function initWhatsNew(host: HTMLElement) {
   const btn = document.createElement('button');
   btn.type = 'button'; btn.id = 'whatsnew-btn'; btn.className = 'wn-btn'; btn.title = "See what's new";
+  btn.setAttribute('aria-haspopup', 'dialog'); btn.setAttribute('aria-expanded', 'false');
   btn.innerHTML = `What's new <i>${esc(CURRENT)}</i>`;
   host.append(btn);
 
   let overlay: HTMLElement | null = null, opener: Element | null = null;
   const close = () => {
     if (!overlay) return;
-    overlay.remove(); overlay = null; store.set(CURRENT);
-    btn.classList.remove('wn-fresh'); (opener as HTMLElement | null)?.focus?.();
+    overlay.remove(); overlay = null; store.set(CURRENT); document.body.classList.remove('wn-open');
+    btn.classList.remove('wn-fresh'); btn.setAttribute('aria-expanded', 'false');
+    (opener as HTMLElement | null)?.focus?.();
   };
   const open = () => {
     if (overlay) return;
     opener = document.activeElement;
+    btn.setAttribute('aria-expanded', 'true'); document.body.classList.add('wn-open');
     overlay = document.createElement('div');
     overlay.id = 'whatsnew'; overlay.className = 'wn-overlay';
     const rel = (r: Release, i: number) => `<section class="${i ? 'wn-old' : ''}"><h3>${esc(r.title)} <small>v${esc(r.version)} · ${esc(r.date)}</small></h3><ul>${r.items.map(it => `<li><b>${esc(it.head)}</b><span>${esc(it.text)}</span></li>`).join('')}</ul></section>`;

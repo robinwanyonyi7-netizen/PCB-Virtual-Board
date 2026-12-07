@@ -90,19 +90,21 @@ export function initICPicker({ bar, select, chipTool, onPick }: PickerOpts) {
 
   const panel = document.createElement('section');
   panel.id = 'icpicker'; panel.hidden = true;
-  panel.innerHTML = `<div class="icp-head"><div>Choose a chip <span>Pick one, then click a hole on the board</span></div><input type="search" class="icp-search" placeholder="Search chips: name, function, pin…" aria-label="Search chips" autocomplete="off" spellcheck="false"><button type="button" class="icp-x" aria-label="Close" title="Close">✕</button></div><div class="icp-body">${sections}<p class="icp-none" hidden>No chips match. Try a shorter word, like "nor", "count" or "5 v".</p></div>`;
+  panel.innerHTML = `<div class="icp-head"><div class="icp-title">Choose a chip <span>Pick one, then click a hole on the board</span></div><div class="icp-search-wrap"><input type="search" class="icp-search" placeholder="Search chips: name, function, pin…" aria-label="Search chips" aria-describedby="icp-result-count" autocomplete="off" spellcheck="false"><span id="icp-result-count" class="icp-count" role="status" aria-live="polite"></span></div><button type="button" class="icp-x" aria-label="Close chip gallery" title="Close">✕</button></div><div class="icp-body">${sections}<p class="icp-none" hidden>No chips match. Try a shorter word, like "nor", "count" or "5 v".</p></div>`;
   bar.after(panel);
   const body = panel.querySelector<HTMLElement>('.icp-body')!;
   const tiles = [...panel.querySelectorAll<HTMLButtonElement>('.icp-tile')];
 
-  const search = panel.querySelector<HTMLInputElement>('.icp-search')!, none = panel.querySelector<HTMLElement>('.icp-none')!;
+  const search = panel.querySelector<HTMLInputElement>('.icp-search')!, none = panel.querySelector<HTMLElement>('.icp-none')!, count = panel.querySelector<HTMLElement>('.icp-count')!;
   const groups = [...panel.querySelectorAll<HTMLDetailsElement>('details')];
   const visible = () => tiles.filter(t => !t.hidden);
   const filter = () => { // every word typed must appear somewhere in the chip's name, description, use or pin names
     const words = search.value.toLowerCase().split(/\s+/).filter(Boolean);
     tiles.forEach(t => { t.hidden = !words.every(w => t.dataset.hay!.includes(w)); });
     groups.forEach(g => { const n = g.querySelectorAll('.icp-tile:not([hidden])').length; g.hidden = n === 0; if (words.length) g.open = true; g.querySelector('small')!.textContent = String(n); });
-    none.hidden = visible().length > 0;
+    const n = visible().length;
+    none.hidden = n > 0;
+    count.textContent = words.length ? `${n} result${n === 1 ? '' : 's'}` : '';
   };
   search.addEventListener('input', filter);
   search.addEventListener('keydown', e => {
