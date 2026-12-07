@@ -3484,5 +3484,1867 @@
    "vmin_V": 2,
    "note": "Open-collector output: pulls low (about 60 ohm to GND) while IN+ is below IN-, otherwise lets go, so it needs an external pull-up resistor. DC and time response; not in the frequency sweep."
   }
+ },
+ "CD4047": {
+  "name": "CD4047B",
+  "category": "logic",
+  "subtype": "Monostable / astable multivibrator (RC oscillator, one-shot)",
+  "package": "DIP-14",
+  "pins": [
+   {
+    "name": "C",
+    "role": "terminal"
+   },
+   {
+    "name": "R",
+    "role": "terminal"
+   },
+   {
+    "name": "RC",
+    "role": "terminal"
+   },
+   {
+    "name": "~ASTABLE",
+    "role": "in"
+   },
+   {
+    "name": "ASTABLE",
+    "role": "in"
+   },
+   {
+    "name": "-TRIG",
+    "role": "in"
+   },
+   {
+    "name": "VSS",
+    "role": "gnd"
+   },
+   {
+    "name": "+TRIG",
+    "role": "in"
+   },
+   {
+    "name": "RESET",
+    "role": "in"
+   },
+   {
+    "name": "Q",
+    "role": "out"
+   },
+   {
+    "name": "~Q",
+    "role": "out"
+   },
+   {
+    "name": "RETRIG",
+    "role": "in"
+   },
+   {
+    "name": "OSC",
+    "role": "out"
+   },
+   {
+    "name": "VDD",
+    "role": "vcc"
+   }
+  ],
+  "params": {
+   "family": "CD4000B",
+   "supply_V": "3 to 18",
+   "astable_Q_period": "4.40 RC",
+   "astable_OSC_period": "2.20 RC",
+   "monostable_pulse": "2.48 RC"
+  },
+  "model": {
+   "type": "seq",
+   "vcc": 14,
+   "gnd": 7,
+   "rout_ohm": 50,
+   "units": [
+    {
+     "kind": "multivib",
+     "clk": 3,
+     "r": 2,
+     "c": 1,
+     "astn": 4,
+     "ast": 5,
+     "trm": 6,
+     "trp": 8,
+     "rst": 9,
+     "rtg": 12,
+     "q": 10,
+     "qn": 11,
+     "osc": 13
+    }
+   ],
+   "note": "Multivibrator model. The timing network is the real parts you build: C from pin 1 to pin 3 (RC) and R from pin 2 to pin 3, R of 10 kohm or more. The chip drives pins 1 and 2 with complementary levels (50 ohm switches to VDD/VSS) and watches pin 3 against VDD/2, like the classic CMOS RC oscillator, so Q has period 4.40 RC and OSC (pin 13) 2.20 RC in astable mode, and a one-shot pulse lasts 2.48 RC, as in the datasheet. Astable runs while ASTABLE (pin 5) is high or ~ASTABLE (pin 4) is low (free-running: pins 4, 5, 6 to VDD, pins 8, 9, 12 to VSS). With neither it is a one-shot: a rising edge on +TRIG (pin 8, -TRIG low) or a falling edge on -TRIG (pin 6, +TRIG high) starts the pulse (positive edge: pin 4 to VDD, pins 5, 6, 9, 12 to VSS; negative edge: pins 4, 8 to VDD, pins 5, 9, 12 to VSS). RESET (pin 9) high forces Q low and ~Q high. With RETRIG (pin 12) high - tie pins 8 and 12 together - a new trigger edge restarts a running pulse, but only while it is in its second part (the last 44 %); earlier retriggers have no effect. Not modelled: input clamp diodes (the RC node can swing beyond the rails), output drive limits. The first astable cycle after power-up is shorter than the rest. Use Graphs > Time (logic view); the DC run shows only the idle state. Outputs change one time step after the event, so keep the time step well below RC."
+  }
+ },
+ "CD4001": {
+  "name": "CD4001B",
+  "category": "logic",
+  "subtype": "Quad 2-input NOR",
+  "package": "DIP-14",
+  "pins": [
+   {
+    "name": "1A",
+    "role": "in"
+   },
+   {
+    "name": "1B",
+    "role": "in"
+   },
+   {
+    "name": "1Y",
+    "role": "out"
+   },
+   {
+    "name": "2Y",
+    "role": "out"
+   },
+   {
+    "name": "2A",
+    "role": "in"
+   },
+   {
+    "name": "2B",
+    "role": "in"
+   },
+   {
+    "name": "VSS",
+    "role": "gnd"
+   },
+   {
+    "name": "3A",
+    "role": "in"
+   },
+   {
+    "name": "3B",
+    "role": "in"
+   },
+   {
+    "name": "3Y",
+    "role": "out"
+   },
+   {
+    "name": "4Y",
+    "role": "out"
+   },
+   {
+    "name": "4A",
+    "role": "in"
+   },
+   {
+    "name": "4B",
+    "role": "in"
+   },
+   {
+    "name": "VDD",
+    "role": "vcc"
+   }
+  ],
+  "params": {
+   "family": "CD4000B",
+   "supply_V": "3 to 18"
+  },
+  "model": {
+   "type": "gates",
+   "fn": "nor",
+   "vcc": 14,
+   "gnd": 7,
+   "rout_ohm": 50,
+   "gates": [
+    {
+     "in": [
+      1,
+      2
+     ],
+     "out": 3
+    },
+    {
+     "in": [
+      5,
+      6
+     ],
+     "out": 4
+    },
+    {
+     "in": [
+      8,
+      9
+     ],
+     "out": 10
+    },
+    {
+     "in": [
+      12,
+      13
+     ],
+     "out": 11
+    }
+   ],
+   "note": "Simplified digital model: each output is a 50 ohm switch to VDD or VSS, inputs switch at half the supply, chip is unpowered (outputs float) below 2 V. No propagation delay."
+  }
+ },
+ "CD4011": {
+  "name": "CD4011B",
+  "category": "logic",
+  "subtype": "Quad 2-input NAND",
+  "package": "DIP-14",
+  "pins": [
+   {
+    "name": "1A",
+    "role": "in"
+   },
+   {
+    "name": "1B",
+    "role": "in"
+   },
+   {
+    "name": "1Y",
+    "role": "out"
+   },
+   {
+    "name": "2Y",
+    "role": "out"
+   },
+   {
+    "name": "2A",
+    "role": "in"
+   },
+   {
+    "name": "2B",
+    "role": "in"
+   },
+   {
+    "name": "VSS",
+    "role": "gnd"
+   },
+   {
+    "name": "3A",
+    "role": "in"
+   },
+   {
+    "name": "3B",
+    "role": "in"
+   },
+   {
+    "name": "3Y",
+    "role": "out"
+   },
+   {
+    "name": "4Y",
+    "role": "out"
+   },
+   {
+    "name": "4A",
+    "role": "in"
+   },
+   {
+    "name": "4B",
+    "role": "in"
+   },
+   {
+    "name": "VDD",
+    "role": "vcc"
+   }
+  ],
+  "params": {
+   "family": "CD4000B",
+   "supply_V": "3 to 18"
+  },
+  "model": {
+   "type": "gates",
+   "fn": "nand",
+   "vcc": 14,
+   "gnd": 7,
+   "rout_ohm": 50,
+   "gates": [
+    {
+     "in": [
+      1,
+      2
+     ],
+     "out": 3
+    },
+    {
+     "in": [
+      5,
+      6
+     ],
+     "out": 4
+    },
+    {
+     "in": [
+      8,
+      9
+     ],
+     "out": 10
+    },
+    {
+     "in": [
+      12,
+      13
+     ],
+     "out": 11
+    }
+   ],
+   "note": "Simplified digital model: each output is a 50 ohm switch to VDD or VSS, inputs switch at half the supply, chip is unpowered (outputs float) below 2 V. No propagation delay."
+  }
+ },
+ "CD4071": {
+  "name": "CD4071B",
+  "category": "logic",
+  "subtype": "Quad 2-input OR",
+  "package": "DIP-14",
+  "pins": [
+   {
+    "name": "1A",
+    "role": "in"
+   },
+   {
+    "name": "1B",
+    "role": "in"
+   },
+   {
+    "name": "1Y",
+    "role": "out"
+   },
+   {
+    "name": "2Y",
+    "role": "out"
+   },
+   {
+    "name": "2A",
+    "role": "in"
+   },
+   {
+    "name": "2B",
+    "role": "in"
+   },
+   {
+    "name": "VSS",
+    "role": "gnd"
+   },
+   {
+    "name": "3A",
+    "role": "in"
+   },
+   {
+    "name": "3B",
+    "role": "in"
+   },
+   {
+    "name": "3Y",
+    "role": "out"
+   },
+   {
+    "name": "4Y",
+    "role": "out"
+   },
+   {
+    "name": "4A",
+    "role": "in"
+   },
+   {
+    "name": "4B",
+    "role": "in"
+   },
+   {
+    "name": "VDD",
+    "role": "vcc"
+   }
+  ],
+  "params": {
+   "family": "CD4000B",
+   "supply_V": "3 to 18"
+  },
+  "model": {
+   "type": "gates",
+   "fn": "or",
+   "vcc": 14,
+   "gnd": 7,
+   "rout_ohm": 50,
+   "gates": [
+    {
+     "in": [
+      1,
+      2
+     ],
+     "out": 3
+    },
+    {
+     "in": [
+      5,
+      6
+     ],
+     "out": 4
+    },
+    {
+     "in": [
+      8,
+      9
+     ],
+     "out": 10
+    },
+    {
+     "in": [
+      12,
+      13
+     ],
+     "out": 11
+    }
+   ],
+   "note": "Simplified digital model: each output is a 50 ohm switch to VDD or VSS, inputs switch at half the supply, chip is unpowered (outputs float) below 2 V. No propagation delay."
+  }
+ },
+ "CD4081": {
+  "name": "CD4081B",
+  "category": "logic",
+  "subtype": "Quad 2-input AND",
+  "package": "DIP-14",
+  "pins": [
+   {
+    "name": "1A",
+    "role": "in"
+   },
+   {
+    "name": "1B",
+    "role": "in"
+   },
+   {
+    "name": "1Y",
+    "role": "out"
+   },
+   {
+    "name": "2Y",
+    "role": "out"
+   },
+   {
+    "name": "2A",
+    "role": "in"
+   },
+   {
+    "name": "2B",
+    "role": "in"
+   },
+   {
+    "name": "VSS",
+    "role": "gnd"
+   },
+   {
+    "name": "3A",
+    "role": "in"
+   },
+   {
+    "name": "3B",
+    "role": "in"
+   },
+   {
+    "name": "3Y",
+    "role": "out"
+   },
+   {
+    "name": "4Y",
+    "role": "out"
+   },
+   {
+    "name": "4A",
+    "role": "in"
+   },
+   {
+    "name": "4B",
+    "role": "in"
+   },
+   {
+    "name": "VDD",
+    "role": "vcc"
+   }
+  ],
+  "params": {
+   "family": "CD4000B",
+   "supply_V": "3 to 18"
+  },
+  "model": {
+   "type": "gates",
+   "fn": "and",
+   "vcc": 14,
+   "gnd": 7,
+   "rout_ohm": 50,
+   "gates": [
+    {
+     "in": [
+      1,
+      2
+     ],
+     "out": 3
+    },
+    {
+     "in": [
+      5,
+      6
+     ],
+     "out": 4
+    },
+    {
+     "in": [
+      8,
+      9
+     ],
+     "out": 10
+    },
+    {
+     "in": [
+      12,
+      13
+     ],
+     "out": 11
+    }
+   ],
+   "note": "Simplified digital model: each output is a 50 ohm switch to VDD or VSS, inputs switch at half the supply, chip is unpowered (outputs float) below 2 V. No propagation delay."
+  }
+ },
+ "CD4070": {
+  "name": "CD4070B",
+  "category": "logic",
+  "subtype": "Quad 2-input XOR",
+  "package": "DIP-14",
+  "pins": [
+   {
+    "name": "1A",
+    "role": "in"
+   },
+   {
+    "name": "1B",
+    "role": "in"
+   },
+   {
+    "name": "1Y",
+    "role": "out"
+   },
+   {
+    "name": "2Y",
+    "role": "out"
+   },
+   {
+    "name": "2A",
+    "role": "in"
+   },
+   {
+    "name": "2B",
+    "role": "in"
+   },
+   {
+    "name": "VSS",
+    "role": "gnd"
+   },
+   {
+    "name": "3A",
+    "role": "in"
+   },
+   {
+    "name": "3B",
+    "role": "in"
+   },
+   {
+    "name": "3Y",
+    "role": "out"
+   },
+   {
+    "name": "4Y",
+    "role": "out"
+   },
+   {
+    "name": "4A",
+    "role": "in"
+   },
+   {
+    "name": "4B",
+    "role": "in"
+   },
+   {
+    "name": "VDD",
+    "role": "vcc"
+   }
+  ],
+  "params": {
+   "family": "CD4000B",
+   "supply_V": "3 to 18"
+  },
+  "model": {
+   "type": "gates",
+   "fn": "xor",
+   "vcc": 14,
+   "gnd": 7,
+   "rout_ohm": 50,
+   "gates": [
+    {
+     "in": [
+      1,
+      2
+     ],
+     "out": 3
+    },
+    {
+     "in": [
+      5,
+      6
+     ],
+     "out": 4
+    },
+    {
+     "in": [
+      8,
+      9
+     ],
+     "out": 10
+    },
+    {
+     "in": [
+      12,
+      13
+     ],
+     "out": 11
+    }
+   ],
+   "note": "Simplified digital model: each output is a 50 ohm switch to VDD or VSS, inputs switch at half the supply, chip is unpowered (outputs float) below 2 V. No propagation delay."
+  }
+ },
+ "CD4069": {
+  "name": "CD4069UB",
+  "category": "logic",
+  "subtype": "Hex inverter",
+  "package": "DIP-14",
+  "pins": [
+   {
+    "name": "1A",
+    "role": "in"
+   },
+   {
+    "name": "1Y",
+    "role": "out"
+   },
+   {
+    "name": "2A",
+    "role": "in"
+   },
+   {
+    "name": "2Y",
+    "role": "out"
+   },
+   {
+    "name": "3A",
+    "role": "in"
+   },
+   {
+    "name": "3Y",
+    "role": "out"
+   },
+   {
+    "name": "VSS",
+    "role": "gnd"
+   },
+   {
+    "name": "4Y",
+    "role": "out"
+   },
+   {
+    "name": "4A",
+    "role": "in"
+   },
+   {
+    "name": "5Y",
+    "role": "out"
+   },
+   {
+    "name": "5A",
+    "role": "in"
+   },
+   {
+    "name": "6Y",
+    "role": "out"
+   },
+   {
+    "name": "6A",
+    "role": "in"
+   },
+   {
+    "name": "VDD",
+    "role": "vcc"
+   }
+  ],
+  "params": {
+   "family": "CD4000B",
+   "supply_V": "3 to 18"
+  },
+  "model": {
+   "type": "gates",
+   "fn": "not",
+   "vcc": 14,
+   "gnd": 7,
+   "rout_ohm": 50,
+   "gates": [
+    {
+     "in": [
+      1
+     ],
+     "out": 2
+    },
+    {
+     "in": [
+      3
+     ],
+     "out": 4
+    },
+    {
+     "in": [
+      5
+     ],
+     "out": 6
+    },
+    {
+     "in": [
+      9
+     ],
+     "out": 8
+    },
+    {
+     "in": [
+      11
+     ],
+     "out": 10
+    },
+    {
+     "in": [
+      13
+     ],
+     "out": 12
+    }
+   ],
+   "note": "Simplified digital model: each output is a 50 ohm switch to VDD or VSS, inputs switch at half the supply, chip is unpowered (outputs float) below 2 V. No propagation delay."
+  }
+ },
+ "CD4002": {
+  "name": "CD4002B",
+  "category": "logic",
+  "subtype": "Dual 4-input NOR",
+  "package": "DIP-14",
+  "pins": [
+   {
+    "name": "1Y",
+    "role": "out"
+   },
+   {
+    "name": "1A",
+    "role": "in"
+   },
+   {
+    "name": "1B",
+    "role": "in"
+   },
+   {
+    "name": "1C",
+    "role": "in"
+   },
+   {
+    "name": "1D",
+    "role": "in"
+   },
+   {
+    "name": "NC",
+    "role": "nc"
+   },
+   {
+    "name": "VSS",
+    "role": "gnd"
+   },
+   {
+    "name": "NC",
+    "role": "nc"
+   },
+   {
+    "name": "2A",
+    "role": "in"
+   },
+   {
+    "name": "2B",
+    "role": "in"
+   },
+   {
+    "name": "2C",
+    "role": "in"
+   },
+   {
+    "name": "2D",
+    "role": "in"
+   },
+   {
+    "name": "2Y",
+    "role": "out"
+   },
+   {
+    "name": "VDD",
+    "role": "vcc"
+   }
+  ],
+  "params": {
+   "family": "CD4000B",
+   "supply_V": "3 to 18"
+  },
+  "model": {
+   "type": "gates",
+   "fn": "nor",
+   "vcc": 14,
+   "gnd": 7,
+   "rout_ohm": 50,
+   "gates": [
+    {
+     "in": [
+      2,
+      3,
+      4,
+      5
+     ],
+     "out": 1
+    },
+    {
+     "in": [
+      9,
+      10,
+      11,
+      12
+     ],
+     "out": 13
+    }
+   ],
+   "note": "Simplified digital model: each output is a 50 ohm switch to VDD or VSS, inputs switch at half the supply, chip is unpowered (outputs float) below 2 V. No propagation delay."
+  }
+ },
+ "74HC139": {
+  "name": "74HC139",
+  "category": "logic",
+  "subtype": "Dual 2-to-4 line decoder (active-low outputs)",
+  "package": "DIP-16",
+  "pins": [
+   {
+    "name": "~1G",
+    "role": "in"
+   },
+   {
+    "name": "1A",
+    "role": "in"
+   },
+   {
+    "name": "1B",
+    "role": "in"
+   },
+   {
+    "name": "~1Y0",
+    "role": "out"
+   },
+   {
+    "name": "~1Y1",
+    "role": "out"
+   },
+   {
+    "name": "~1Y2",
+    "role": "out"
+   },
+   {
+    "name": "~1Y3",
+    "role": "out"
+   },
+   {
+    "name": "GND",
+    "role": "gnd"
+   },
+   {
+    "name": "~2Y3",
+    "role": "out"
+   },
+   {
+    "name": "~2Y2",
+    "role": "out"
+   },
+   {
+    "name": "~2Y1",
+    "role": "out"
+   },
+   {
+    "name": "~2Y0",
+    "role": "out"
+   },
+   {
+    "name": "2B",
+    "role": "in"
+   },
+   {
+    "name": "2A",
+    "role": "in"
+   },
+   {
+    "name": "~2G",
+    "role": "in"
+   },
+   {
+    "name": "VCC",
+    "role": "vcc"
+   }
+  ],
+  "params": {
+   "family": "74HC",
+   "supply_V": "2 to 6"
+  },
+  "model": {
+   "type": "gates",
+   "fn": "dec",
+   "vcc": 16,
+   "gnd": 8,
+   "rout_ohm": 50,
+   "gates": [
+    {
+     "in": [
+      2,
+      3,
+      1
+     ],
+     "out": 4,
+     "sel": 2,
+     "bit": 0,
+     "inv": true,
+     "inv_in": [
+      2
+     ]
+    },
+    {
+     "in": [
+      2,
+      3,
+      1
+     ],
+     "out": 5,
+     "sel": 2,
+     "bit": 1,
+     "inv": true,
+     "inv_in": [
+      2
+     ]
+    },
+    {
+     "in": [
+      2,
+      3,
+      1
+     ],
+     "out": 6,
+     "sel": 2,
+     "bit": 2,
+     "inv": true,
+     "inv_in": [
+      2
+     ]
+    },
+    {
+     "in": [
+      2,
+      3,
+      1
+     ],
+     "out": 7,
+     "sel": 2,
+     "bit": 3,
+     "inv": true,
+     "inv_in": [
+      2
+     ]
+    },
+    {
+     "in": [
+      14,
+      13,
+      15
+     ],
+     "out": 12,
+     "sel": 2,
+     "bit": 0,
+     "inv": true,
+     "inv_in": [
+      2
+     ]
+    },
+    {
+     "in": [
+      14,
+      13,
+      15
+     ],
+     "out": 11,
+     "sel": 2,
+     "bit": 1,
+     "inv": true,
+     "inv_in": [
+      2
+     ]
+    },
+    {
+     "in": [
+      14,
+      13,
+      15
+     ],
+     "out": 10,
+     "sel": 2,
+     "bit": 2,
+     "inv": true,
+     "inv_in": [
+      2
+     ]
+    },
+    {
+     "in": [
+      14,
+      13,
+      15
+     ],
+     "out": 9,
+     "sel": 2,
+     "bit": 3,
+     "inv": true,
+     "inv_in": [
+      2
+     ]
+    }
+   ],
+   "note": "Simplified digital model: each output is a 50 ohm switch to VDD or VSS, inputs switch at half the supply, chip is unpowered (outputs float) below 2 V. No propagation delay."
+  }
+ },
+ "74HC153": {
+  "name": "74HC153",
+  "category": "logic",
+  "subtype": "Dual 4-to-1 multiplexer (shared selects A = LSB, B)",
+  "package": "DIP-16",
+  "pins": [
+   {
+    "name": "~1G",
+    "role": "in"
+   },
+   {
+    "name": "B",
+    "role": "in"
+   },
+   {
+    "name": "1C3",
+    "role": "in"
+   },
+   {
+    "name": "1C2",
+    "role": "in"
+   },
+   {
+    "name": "1C1",
+    "role": "in"
+   },
+   {
+    "name": "1C0",
+    "role": "in"
+   },
+   {
+    "name": "1Y",
+    "role": "out"
+   },
+   {
+    "name": "GND",
+    "role": "gnd"
+   },
+   {
+    "name": "2Y",
+    "role": "out"
+   },
+   {
+    "name": "2C0",
+    "role": "in"
+   },
+   {
+    "name": "2C1",
+    "role": "in"
+   },
+   {
+    "name": "2C2",
+    "role": "in"
+   },
+   {
+    "name": "2C3",
+    "role": "in"
+   },
+   {
+    "name": "A",
+    "role": "in"
+   },
+   {
+    "name": "~2G",
+    "role": "in"
+   },
+   {
+    "name": "VCC",
+    "role": "vcc"
+   }
+  ],
+  "params": {
+   "family": "74HC",
+   "supply_V": "2 to 6"
+  },
+  "model": {
+   "type": "gates",
+   "fn": "mux",
+   "vcc": 16,
+   "gnd": 8,
+   "rout_ohm": 50,
+   "gates": [
+    {
+     "in": [
+      6,
+      5,
+      4,
+      3,
+      14,
+      2,
+      1
+     ],
+     "out": 7,
+     "sel": 2,
+     "inv_in": [
+      6
+     ]
+    },
+    {
+     "in": [
+      10,
+      11,
+      12,
+      13,
+      14,
+      2,
+      15
+     ],
+     "out": 9,
+     "sel": 2,
+     "inv_in": [
+      6
+     ]
+    }
+   ],
+   "note": "Simplified digital model: each output is a 50 ohm switch to VDD or VSS, inputs switch at half the supply, chip is unpowered (outputs float) below 2 V. No propagation delay."
+  }
+ },
+ "CD4013": {
+  "name": "CD4013B",
+  "category": "logic",
+  "subtype": "Dual D flip-flop (rising edge, async set/reset active HIGH)",
+  "package": "DIP-14",
+  "pins": [
+   {
+    "name": "1Q",
+    "role": "out"
+   },
+   {
+    "name": "~1Q",
+    "role": "out"
+   },
+   {
+    "name": "1CLK",
+    "role": "in"
+   },
+   {
+    "name": "1RESET",
+    "role": "in"
+   },
+   {
+    "name": "1D",
+    "role": "in"
+   },
+   {
+    "name": "1SET",
+    "role": "in"
+   },
+   {
+    "name": "VSS",
+    "role": "gnd"
+   },
+   {
+    "name": "2SET",
+    "role": "in"
+   },
+   {
+    "name": "2D",
+    "role": "in"
+   },
+   {
+    "name": "2RESET",
+    "role": "in"
+   },
+   {
+    "name": "2CLK",
+    "role": "in"
+   },
+   {
+    "name": "~2Q",
+    "role": "out"
+   },
+   {
+    "name": "2Q",
+    "role": "out"
+   },
+   {
+    "name": "VDD",
+    "role": "vcc"
+   }
+  ],
+  "params": {
+   "family": "CD4000B",
+   "supply_V": "3 to 18"
+  },
+  "model": {
+   "type": "seq",
+   "vcc": 14,
+   "gnd": 7,
+   "rout_ohm": 50,
+   "units": [
+    {
+     "kind": "dff",
+     "clk": 3,
+     "d": 5,
+     "q": 1,
+     "qn": 2,
+     "clr": 4,
+     "pre": 6,
+     "act_hi": true
+    },
+    {
+     "kind": "dff",
+     "clk": 11,
+     "d": 9,
+     "q": 13,
+     "qn": 12,
+     "clr": 10,
+     "pre": 8,
+     "act_hi": true
+    }
+   ],
+   "note": "Clocked digital model; unlike the 74HC74 the SET and RESET inputs are active HIGH (tie them to VSS when not used). Both high drives Q and ~Q high. Outputs change one time step after the clock edge. Use the time-domain graph with a clock source; the DC run shows only the power-up state."
+  }
+ },
+ "74HC175": {
+  "name": "74HC175",
+  "category": "logic",
+  "subtype": "Quad D flip-flop (common clock and clear, Q and ~Q)",
+  "package": "DIP-16",
+  "pins": [
+   {
+    "name": "~CLR",
+    "role": "in"
+   },
+   {
+    "name": "1Q",
+    "role": "out"
+   },
+   {
+    "name": "~1Q",
+    "role": "out"
+   },
+   {
+    "name": "1D",
+    "role": "in"
+   },
+   {
+    "name": "2D",
+    "role": "in"
+   },
+   {
+    "name": "~2Q",
+    "role": "out"
+   },
+   {
+    "name": "2Q",
+    "role": "out"
+   },
+   {
+    "name": "GND",
+    "role": "gnd"
+   },
+   {
+    "name": "CLK",
+    "role": "in"
+   },
+   {
+    "name": "3Q",
+    "role": "out"
+   },
+   {
+    "name": "~3Q",
+    "role": "out"
+   },
+   {
+    "name": "3D",
+    "role": "in"
+   },
+   {
+    "name": "4D",
+    "role": "in"
+   },
+   {
+    "name": "~4Q",
+    "role": "out"
+   },
+   {
+    "name": "4Q",
+    "role": "out"
+   },
+   {
+    "name": "VCC",
+    "role": "vcc"
+   }
+  ],
+  "params": {
+   "family": "74HC",
+   "supply_V": "2 to 6"
+  },
+  "model": {
+   "type": "seq",
+   "vcc": 16,
+   "gnd": 8,
+   "rout_ohm": 50,
+   "units": [
+    {
+     "kind": "dff",
+     "clk": 9,
+     "d": 4,
+     "q": 2,
+     "qn": 3,
+     "clr": 1
+    },
+    {
+     "kind": "dff",
+     "clk": 9,
+     "d": 5,
+     "q": 7,
+     "qn": 6,
+     "clr": 1
+    },
+    {
+     "kind": "dff",
+     "clk": 9,
+     "d": 12,
+     "q": 10,
+     "qn": 11,
+     "clr": 1
+    },
+    {
+     "kind": "dff",
+     "clk": 9,
+     "d": 13,
+     "q": 15,
+     "qn": 14,
+     "clr": 1
+    }
+   ],
+   "note": "Clocked digital model: four rising-edge D flip-flops share CLK and the active-low ~CLR. Outputs change one time step after the clock edge. Use the time-domain graph with a clock source."
+  }
+ },
+ "74HC273": {
+  "name": "74HC273",
+  "category": "logic",
+  "subtype": "Octal D flip-flop with clear (rising edge)",
+  "package": "DIP-20",
+  "pins": [
+   {
+    "name": "~MR",
+    "role": "in"
+   },
+   {
+    "name": "1Q",
+    "role": "out"
+   },
+   {
+    "name": "1D",
+    "role": "in"
+   },
+   {
+    "name": "2D",
+    "role": "in"
+   },
+   {
+    "name": "2Q",
+    "role": "out"
+   },
+   {
+    "name": "3Q",
+    "role": "out"
+   },
+   {
+    "name": "3D",
+    "role": "in"
+   },
+   {
+    "name": "4D",
+    "role": "in"
+   },
+   {
+    "name": "4Q",
+    "role": "out"
+   },
+   {
+    "name": "GND",
+    "role": "gnd"
+   },
+   {
+    "name": "CLK",
+    "role": "in"
+   },
+   {
+    "name": "5Q",
+    "role": "out"
+   },
+   {
+    "name": "5D",
+    "role": "in"
+   },
+   {
+    "name": "6D",
+    "role": "in"
+   },
+   {
+    "name": "6Q",
+    "role": "out"
+   },
+   {
+    "name": "7Q",
+    "role": "out"
+   },
+   {
+    "name": "7D",
+    "role": "in"
+   },
+   {
+    "name": "8D",
+    "role": "in"
+   },
+   {
+    "name": "8Q",
+    "role": "out"
+   },
+   {
+    "name": "VCC",
+    "role": "vcc"
+   }
+  ],
+  "params": {
+   "family": "74HC",
+   "supply_V": "2 to 6"
+  },
+  "model": {
+   "type": "seq",
+   "vcc": 20,
+   "gnd": 10,
+   "rout_ohm": 50,
+   "units": [
+    {
+     "kind": "dff",
+     "clk": 11,
+     "d": 3,
+     "q": 2,
+     "clr": 1
+    },
+    {
+     "kind": "dff",
+     "clk": 11,
+     "d": 4,
+     "q": 5,
+     "clr": 1
+    },
+    {
+     "kind": "dff",
+     "clk": 11,
+     "d": 7,
+     "q": 6,
+     "clr": 1
+    },
+    {
+     "kind": "dff",
+     "clk": 11,
+     "d": 8,
+     "q": 9,
+     "clr": 1
+    },
+    {
+     "kind": "dff",
+     "clk": 11,
+     "d": 13,
+     "q": 12,
+     "clr": 1
+    },
+    {
+     "kind": "dff",
+     "clk": 11,
+     "d": 14,
+     "q": 15,
+     "clr": 1
+    },
+    {
+     "kind": "dff",
+     "clk": 11,
+     "d": 17,
+     "q": 16,
+     "clr": 1
+    },
+    {
+     "kind": "dff",
+     "clk": 11,
+     "d": 18,
+     "q": 19,
+     "clr": 1
+    }
+   ],
+   "note": "Clocked digital model: eight rising-edge D flip-flops share CLK and the active-low ~MR. There are no ~Q outputs. Outputs change one time step after the clock edge. Use the time-domain graph with a clock source."
+  }
+ },
+ "CD4040": {
+  "name": "CD4040B",
+  "category": "logic",
+  "subtype": "12-stage binary ripple counter (falling edge, RESET active high)",
+  "package": "DIP-16",
+  "pins": [
+   {
+    "name": "Q12",
+    "role": "out"
+   },
+   {
+    "name": "Q6",
+    "role": "out"
+   },
+   {
+    "name": "Q5",
+    "role": "out"
+   },
+   {
+    "name": "Q7",
+    "role": "out"
+   },
+   {
+    "name": "Q4",
+    "role": "out"
+   },
+   {
+    "name": "Q3",
+    "role": "out"
+   },
+   {
+    "name": "Q2",
+    "role": "out"
+   },
+   {
+    "name": "VSS",
+    "role": "gnd"
+   },
+   {
+    "name": "Q1",
+    "role": "out"
+   },
+   {
+    "name": "CLK",
+    "role": "in"
+   },
+   {
+    "name": "RESET",
+    "role": "in"
+   },
+   {
+    "name": "Q9",
+    "role": "out"
+   },
+   {
+    "name": "Q8",
+    "role": "out"
+   },
+   {
+    "name": "Q10",
+    "role": "out"
+   },
+   {
+    "name": "Q11",
+    "role": "out"
+   },
+   {
+    "name": "VDD",
+    "role": "vcc"
+   }
+  ],
+  "params": {
+   "family": "CD4000B",
+   "supply_V": "3 to 18"
+  },
+  "model": {
+   "type": "seq",
+   "vcc": 16,
+   "gnd": 8,
+   "rout_ohm": 50,
+   "units": [
+    {
+     "kind": "ripple",
+     "clk": 10,
+     "clr": 11,
+     "q": [
+      9,
+      7,
+      6,
+      5,
+      3,
+      2,
+      4,
+      13,
+      12,
+      14,
+      15,
+      1
+     ]
+    }
+   ],
+   "note": "Clocked digital model: the count advances on each falling edge of CLK, Q1 is the least significant bit (CLK/2) up to Q12 (CLK/4096). RESET high clears the count. Outputs change one time step after the clock edge. Use the time-domain graph with a clock source."
+  }
+ },
+ "LM339": {
+  "name": "LM339",
+  "category": "analog",
+  "subtype": "Quad comparator (open-collector outputs)",
+  "package": "DIP-14",
+  "pins": [
+   {
+    "name": "OUT2",
+    "role": "out"
+   },
+   {
+    "name": "OUT1",
+    "role": "out"
+   },
+   {
+    "name": "VCC",
+    "role": "vcc"
+   },
+   {
+    "name": "IN1-",
+    "role": "in"
+   },
+   {
+    "name": "IN1+",
+    "role": "in"
+   },
+   {
+    "name": "IN2-",
+    "role": "in"
+   },
+   {
+    "name": "IN2+",
+    "role": "in"
+   },
+   {
+    "name": "IN3-",
+    "role": "in"
+   },
+   {
+    "name": "IN3+",
+    "role": "in"
+   },
+   {
+    "name": "IN4-",
+    "role": "in"
+   },
+   {
+    "name": "IN4+",
+    "role": "in"
+   },
+   {
+    "name": "GND",
+    "role": "gnd"
+   },
+   {
+    "name": "OUT4",
+    "role": "out"
+   },
+   {
+    "name": "OUT3",
+    "role": "out"
+   }
+  ],
+  "params": {
+   "supply_V": "2 to 36"
+  },
+  "model": {
+   "type": "comparator",
+   "vp": 3,
+   "vn": 12,
+   "amps": [
+    {
+     "inp": 5,
+     "inn": 4,
+     "out": 2
+    },
+    {
+     "inp": 7,
+     "inn": 6,
+     "out": 1
+    },
+    {
+     "inp": 9,
+     "inn": 8,
+     "out": 14
+    },
+    {
+     "inp": 11,
+     "inn": 10,
+     "out": 13
+    }
+   ],
+   "rsat_ohm": 60,
+   "iq_mA": 0.8,
+   "vmin_V": 2,
+   "note": "Open-collector output: pulls low (about 60 ohm to GND) while IN+ is below IN-, otherwise lets go, so it needs an external pull-up resistor. DC and time response; not in the frequency sweep."
+  }
+ },
+ "TL072": {
+  "name": "TL072",
+  "category": "analog",
+  "subtype": "Dual JFET-input op-amp",
+  "package": "DIP-8",
+  "pins": [
+   {
+    "name": "OUT1",
+    "role": "out"
+   },
+   {
+    "name": "IN1-",
+    "role": "in"
+   },
+   {
+    "name": "IN1+",
+    "role": "in"
+   },
+   {
+    "name": "VEE",
+    "role": "gnd"
+   },
+   {
+    "name": "IN2+",
+    "role": "in"
+   },
+   {
+    "name": "IN2-",
+    "role": "in"
+   },
+   {
+    "name": "OUT2",
+    "role": "out"
+   },
+   {
+    "name": "VCC",
+    "role": "vcc"
+   }
+  ],
+  "params": {
+   "supply": "dual or single (needs 7 V or more)"
+  },
+  "model": {
+   "type": "opamp",
+   "vp": 8,
+   "vn": 4,
+   "amps": [
+    {
+     "inp": 3,
+     "inn": 2,
+     "out": 1
+    },
+    {
+     "inp": 5,
+     "inn": 6,
+     "out": 7
+    }
+   ],
+   "gain": 200000.0,
+   "gbw_Hz": 3000000.0,
+   "rout_ohm": 100,
+   "head_hi_V": 1.5,
+   "head_lo_V": 1.5,
+   "iq_mA": 1.4,
+   "vmin_V": 7,
+   "note": "Op-amp macro-model: ideal gain with a single pole (3 MHz gain-bandwidth), 100 ohm output resistance, output clamps about 1.5 V inside the rails (so it needs a 7 V or higher supply, unlike the LM358), no slew limit, no input bias or offset. Runs from the single battery (V- is circuit ground). Transient is instantaneous."
+  }
+ },
+ "AMS1117-3.3": {
+  "name": "AMS1117-3.3",
+  "category": "power",
+  "subtype": "3.3 V low-dropout regulator",
+  "package": "SOT-223",
+  "pins": [
+   {
+    "name": "GND",
+    "role": "terminal"
+   },
+   {
+    "name": "OUT",
+    "role": "terminal"
+   },
+   {
+    "name": "IN",
+    "role": "terminal"
+   }
+  ],
+  "params": {
+   "Vout_V": 3.3,
+   "dropout_V": 1.1
+  },
+  "model": {
+   "type": "regulator",
+   "in": 3,
+   "ref": 1,
+   "out": 2,
+   "vout": 3.3,
+   "dropout_V": 1.1,
+   "rout_ohm": 0.1,
+   "iq_mA": 5,
+   "note": "Regulator macro-model: output = reference pin + Vout while the input is at least the dropout voltage above it; below that the output follows the input minus the dropout. 0.1 ohm output resistance. No current limit, thermal shutdown or reverse conduction (it cannot sink current)."
+  }
+ },
+ "LM78L05": {
+  "name": "LM78L05",
+  "category": "power",
+  "subtype": "5 V positive regulator, 100 mA",
+  "package": "TO-92",
+  "pins": [
+   {
+    "name": "OUT",
+    "role": "terminal"
+   },
+   {
+    "name": "GND",
+    "role": "terminal"
+   },
+   {
+    "name": "IN",
+    "role": "terminal"
+   }
+  ],
+  "params": {
+   "Vout_V": 5,
+   "dropout_V": 1.7
+  },
+  "model": {
+   "type": "regulator",
+   "in": 3,
+   "ref": 2,
+   "out": 1,
+   "vout": 5,
+   "dropout_V": 1.7,
+   "rout_ohm": 0.1,
+   "iq_mA": 3,
+   "note": "Regulator macro-model: output = reference pin + Vout while the input is at least the dropout voltage above it; below that the output follows the input minus the dropout. 0.1 ohm output resistance. No current limit, thermal shutdown or reverse conduction (it cannot sink current)."
+  }
  }
 }

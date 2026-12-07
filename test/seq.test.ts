@@ -96,14 +96,15 @@ describe('counters', () => {
 
 describe('sequential chips: database and board', () => {
   it('every referenced pin has the right role and every input/output pin is used', () => {
-    const IN = new Set(['clk', 'd', 'j', 'k', 'clr', 'pre', 'load', 'data', 'cep', 'cet', 'ce', 'ds', 'stcp', 'mr', 'oe']);
+    const IN = new Set(['clk', 'd', 'j', 'k', 'clr', 'pre', 'load', 'data', 'cep', 'cet', 'ce', 'ds', 'stcp', 'mr', 'oe', 'astn', 'ast', 'trm', 'trp', 'rst', 'rtg']);   // 'rst'/'rtg' etc. belong to the CD4047
     for (const [id, d] of Object.entries(COMPONENTS)) {
       if (d.model.type !== 'seq') continue;
       const used = new Set<number>();
       expect(d.pins[d.model.vcc - 1].role, id).toBe('vcc'); expect(d.pins[d.model.gnd - 1].role, id).toBe('gnd');
       for (const u of d.model.units) for (const [f, val] of Object.entries(u)) {
-        if (f === 'kind' || f === 'sync_clr') continue;
-        for (const n of Array.isArray(val) ? val : [val as number]) { expect(d.pins[n - 1].role, `${id}.${f}`).toBe(IN.has(f) ? 'in' : 'out'); used.add(n); }
+        if (f === 'kind' || f === 'sync_clr' || f === 'act_hi') continue;
+        const rc = u.kind === 'multivib' && ['clk', 'r', 'c'].includes(f);     // CD4047 timing pins connect to the external R and C
+        for (const n of Array.isArray(val) ? val : [val as number]) { expect(d.pins[n - 1].role, `${id}.${f}`).toBe(rc ? 'terminal' : IN.has(f) ? 'in' : 'out'); used.add(n); }
       }
       d.pins.forEach((p, i) => { if (p.role === 'in' || p.role === 'out') expect(used.has(i + 1), `${id} pin ${i + 1} ${p.name}`).toBe(true); });
     }
