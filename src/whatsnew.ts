@@ -4,6 +4,14 @@ export interface Release { version: string; date: string; title: string; items: 
 // Newest first. To announce an update: add an entry at the top (a new version string makes the pop-up appear again for everyone).
 export const RELEASES: Release[] = [
   {
+    version: '0.3.0', date: '8 Dec 2026', title: 'A 3D look for the board',
+    items: [
+      { head: '3D look', text: 'Parts now have shading, soft shadows, metal pins and legs, and the holes look sunken. Use the 3D button under the zoom buttons to switch it on or off.' },
+      { head: 'Resistor colour bands', text: 'Each resistor shows its colour code (for example orange-orange-brown for 330 ohm), so you can read the value off the board.' },
+      { head: 'Tilt view', text: 'The Tilt button leans the board back in perspective. You can still place and wire parts while it is tilted.' },
+    ],
+  },
+  {
     version: '0.2.0', date: '7 Dec 2026', title: '18 new chips and a search bar',
     items: [
       { head: 'Search the chip gallery', text: 'Type in the new search box to filter by chip name, what it does or a pin name (try "NOR", "counter", "5 V", "clock"). Press Enter to pick the first match.' },
@@ -16,7 +24,7 @@ export const RELEASES: Release[] = [
   },
 ];
 export const CURRENT = RELEASES[0].version;
-export const NEW_IDS = new Set(RELEASES[0].newParts ?? []); // these get a "New" badge in the chip gallery
+export const NEW_IDS = new Set(RELEASES.flatMap(r => r.newParts ?? [])); // these get a "New" badge in the chip gallery (delete a release's newParts when its chips stop being new)
 
 const KEY = 'vb-whatsnew-seen';
 const store = {
@@ -28,21 +36,18 @@ const esc = (s: string) => s.replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;
 export function initWhatsNew(host: HTMLElement) {
   const btn = document.createElement('button');
   btn.type = 'button'; btn.id = 'whatsnew-btn'; btn.className = 'wn-btn'; btn.title = "See what's new";
-  btn.setAttribute('aria-haspopup', 'dialog'); btn.setAttribute('aria-expanded', 'false');
   btn.innerHTML = `What's new <i>${esc(CURRENT)}</i>`;
   host.append(btn);
 
   let overlay: HTMLElement | null = null, opener: Element | null = null;
   const close = () => {
     if (!overlay) return;
-    overlay.remove(); overlay = null; store.set(CURRENT); document.body.classList.remove('wn-open');
-    btn.classList.remove('wn-fresh'); btn.setAttribute('aria-expanded', 'false');
-    (opener as HTMLElement | null)?.focus?.();
+    overlay.remove(); overlay = null; store.set(CURRENT);
+    btn.classList.remove('wn-fresh'); (opener as HTMLElement | null)?.focus?.();
   };
   const open = () => {
     if (overlay) return;
     opener = document.activeElement;
-    btn.setAttribute('aria-expanded', 'true'); document.body.classList.add('wn-open');
     overlay = document.createElement('div');
     overlay.id = 'whatsnew'; overlay.className = 'wn-overlay';
     const rel = (r: Release, i: number) => `<section class="${i ? 'wn-old' : ''}"><h3>${esc(r.title)} <small>v${esc(r.version)} · ${esc(r.date)}</small></h3><ul>${r.items.map(it => `<li><b>${esc(it.head)}</b><span>${esc(it.text)}</span></li>`).join('')}</ul></section>`;

@@ -26,3 +26,5 @@ Browser-based breadboard simulator: place parts on a realistic 830-style board, 
 - **Clocked circuits:** add a *Clock* part (first click = output, second = ground; the value box is its frequency) and use *Graphs → Time → Measure: Logic view* with a chip as the probe to see its pins as a logic-analyser trace. A 555 works as a clock too.
 - **Dual supply (±V):** add a second battery whose + goes to the first battery's − (ground) and use its − as the negative rail.
 - **Known simplifications:** simple switching models for logic (no propagation delay beyond one time step); 4511 latch-enable pin not modelled; regulators cannot sink current and have no current limit; op-amps have no slew limit or input offset.
+
+**Looks:** the 3D button under the zoom buttons switches the shaded 3D look (shadows, metal pins, resistor colour bands, sunken holes) on or off, and Tilt leans the board back in perspective. Both choices are remembered in the browser.

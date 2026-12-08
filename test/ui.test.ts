@@ -41,7 +41,7 @@ describe('IC tool (jsdom smoke test)', () => {
     picker.value = 'POT10K'; btn('Chip').click(); press(hole(18, 6));
     expect(saved().at(-1)).toMatchObject({ kind: 'IC', ref: 'POT10K', value: 50 });
     btn('Select').click();
-    const bodies = [...document.querySelectorAll('svg rect')].filter(r => r.getAttribute('fill') === '#1b1b1b'); press(bodies.at(-1)!);
+    const bodies = [...document.querySelectorAll('svg rect')].filter(r => ['#1b1b1b', 'url(#fx-ic)'].includes(r.getAttribute('fill')!)); press(bodies.at(-1)!);
     const slider = document.querySelector('#bar input[type=range]') as HTMLInputElement;
     expect(slider.style.display).toBe(''); expect(out()).toContain('Selected POT10K');
     slider.value = '30'; slider.dispatchEvent(new Event('input', { bubbles: true }));

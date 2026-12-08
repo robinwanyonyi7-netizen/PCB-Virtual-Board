@@ -4,6 +4,7 @@ import { initGraph } from './graph';
 import { COMPONENTS, placeHoles, isSimulable } from './components';
 import { initICPicker } from './icpicker';
 import { initWhatsNew } from './whatsnew';
+import { bands } from './fx';
 import '@fontsource/barlow/latin-400.css'; import '@fontsource/barlow/latin-500.css'; import '@fontsource/barlow/latin-600.css'; // site fonts, bundled by Vite (no external requests)
 import '@fontsource/chakra-petch/latin-600.css'; import '@fontsource/chakra-petch/latin-700.css';
 const P = 22, X0 = 30, MY0 = 92, NS = 'http://www.w3.org/2000/svg';
@@ -11,6 +12,9 @@ const tools = ['R', 'L', 'LED', 'D', 'C', 'V', 'WIRE', 'SELECT', 'ERASE', 'IC', 
 type Tool = (typeof tools)[number];
 const defaults: Record<Tool, number> = { R: 330, L: 0.01, LED: 0, D: 0, C: 1e-6, V: 5, WIRE: 0, SELECT: 0, ERASE: 0, IC: 0, ZD: 5.1, SD: 0, SW: 1, CLK: 1000 };
 let tool: Tool = 'R', first: string | null = null;
+// 3D look: shading, shadows, metal pins, resistor colour bands (fx) and an optional perspective tilt; both are remembered in this browser
+let fx = true, tilt = false;
+try { const v = JSON.parse(localStorage.getItem('vb.fx') ?? 'null'); if (v && typeof v === 'object') { fx = v.fx !== false; tilt = !!v.tilt && fx; } } catch { /* ignore */ }
 let live = false; // once Run DC has been used, flipping a switch / moving a pot / moving a chip re-runs it so LEDs and displays follow
 let sel: Part | null = null, selEnd: number | null = null; // Select tool: chosen part, and which end (0/1) is being moved
 const parts: Part[] = [];
@@ -38,7 +42,16 @@ svg.setAttribute('viewBox', `0 0 ${W} ${H}`); // scales with the page; holes alw
 document.getElementById('app')!.append(svg);
 const pos = new Map<string, [number, number]>();
 const add = (n: string, at: Record<string, string | number>, p: Element = svg) => { const e = document.createElementNS(NS, n); for (const k in at) e.setAttribute(k, String(at[k])); p.append(e); return e; };
+svg.classList.toggle('fx3d', fx); svg.classList.toggle('tilt', tilt);
+add('defs', {}).innerHTML = `<filter id="fx-sh" filterUnits="userSpaceOnUse" x="0" y="0" width="${W}" height="${H}"><feDropShadow dx="1.4" dy="3.2" stdDeviation="1.8" flood-color="#000" flood-opacity=".42"/></filter>`
+  + `<linearGradient id="fx-ic" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#5d5d64"/><stop offset=".16" stop-color="#37373d"/><stop offset=".6" stop-color="#222226"/><stop offset="1" stop-color="#121214"/></linearGradient>`
+  + `<radialGradient id="fx-pin" cx=".36" cy=".32" r=".8"><stop offset="0" stop-color="#fff"/><stop offset=".5" stop-color="#c8c8c8"/><stop offset="1" stop-color="#6f6f6f"/></radialGradient>`
+  + `<linearGradient id="fx-leg" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#7d7d7d"/><stop offset=".45" stop-color="#f2f2f2"/><stop offset="1" stop-color="#8a8a8a"/></linearGradient>`
+  + `<radialGradient id="fx-hole" cx=".5" cy=".42" r=".55"><stop offset="0" stop-color="#000"/><stop offset=".7" stop-color="#1b1b1b"/><stop offset="1" stop-color="#555"/></radialGradient>`
+  + `<linearGradient id="fx-board" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fff" stop-opacity=".6"/><stop offset=".1" stop-color="#fff" stop-opacity="0"/><stop offset=".86" stop-color="#000" stop-opacity="0"/><stop offset="1" stop-color="#000" stop-opacity=".14"/></linearGradient>`;
+add('rect', { x: 6, y: 8, width: W - 12, height: H - 12, rx: 10, fill: '#9b927e', stroke: '#766f60', 'stroke-width': 1.5, class: 'fxonly', 'pointer-events': 'none' }); // exposed lower edge of the board
 add('rect', { x: 4, y: 4, width: W - 8, height: H - 8, rx: 10, fill: '#f3efe2', stroke: '#b9b09a', 'stroke-width': 2 });
+add('rect', { x: 5, y: 5, width: W - 10, height: H - 10, rx: 9, fill: 'url(#fx-board)', stroke: 'rgba(255,255,255,.75)', 'stroke-width': 1.5, class: 'fxonly', 'pointer-events': 'none' }); // bevelled plastic edge
 add('rect', { x: X0 - 1, y: MY0 + 4 * P + 14, width: (COLS - 1) * P + 2, height: 2 * P - 20, fill: '#d8d2bf' }); // centre gap
 for (const [y1, y2] of [[railY(0) - 12, railY(1) + 12], [railY(2) - 12, railY(3) + 12]]) add('line', { x1: W / 2, x2: W / 2, y1, y2, stroke: '#b9b09a', 'stroke-width': 2, 'stroke-dasharray': '3 3' }); // marks the split between rail halves
 const layer = add('g', {});
@@ -47,6 +60,9 @@ const hole = (id: string, x: number, y: number) => {
   const go = () => click(id);
   add('circle', { cx: x, cy: y, r: 11, fill: 'transparent', style: 'cursor:pointer' }).addEventListener('click', go); // big invisible tap target (half the hole pitch) for fingers
   add('circle', { cx: x, cy: y, r: 5, fill: '#333', 'pointer-events': 'none' }).addEventListener('click', go);
+  add('circle', { cx: x, cy: y, r: 6.1, fill: 'none', stroke: '#8b826c', 'stroke-opacity': 0.72, 'stroke-width': 1.2, class: 'fxonly', 'pointer-events': 'none' }); // raised lip around the socket
+  add('circle', { cx: x, cy: y + 0.9, r: 5.6, fill: 'none', stroke: '#fff', 'stroke-opacity': 0.85, 'stroke-width': 1, class: 'fxonly', 'pointer-events': 'none' }); // light catching the lower rim
+  add('circle', { cx: x, cy: y, r: 5, fill: 'url(#fx-hole)', class: 'fxonly', 'pointer-events': 'none' }); // sunken, shaded hole
 };
 for (let c = 0; c < COLS; c++) for (let r = 0; r < 10; r++) hole(`m:${c}:${r}`, X0 + c * P, MY0 + r * P + (r > 4 ? 30 : 0));
 for (let rail = 0; rail < 4; rail++) for (let i = 0; i < RAIL_HOLES; i++)
@@ -56,7 +72,8 @@ for (let c = 0; c < COLS; c++) { lab(c + 1, X0 + c * P, MY0 - 14); lab(c + 1, X0
 for (let r = 0; r < 10; r++) { const y = MY0 + r * P + (r > 4 ? 30 : 0) + 3; lab(r + 1, 15, y); lab(r + 1, W - 15, y); } // row numbers, both sides
 for (let rail = 0; rail < 4; rail++) for (const x of [12, W - 12]) { const t = add('text', { x, y: railY(rail) + 4, 'font-size': 12, 'font-weight': 'bold', 'text-anchor': 'middle', 'pointer-events': 'none', fill: rail % 2 ? '#1d4ed8' : '#c1121f' }); t.textContent = rail % 2 ? '−' : '+'; } // rail polarity signs (convention), both ends
 svg.append(layer); // re-append so parts/wires draw above the holes (SVG z-order = DOM order)
-layer.setAttribute('pointer-events', 'none'); // clicks still reach the holes underneath
+layer.setAttribute('pointer-events', 'none');
+if (fx) layer.setAttribute('filter', 'url(#fx-sh)'); // soft shadow under every part // clicks still reach the holes underneath
 const bar = document.getElementById('bar')!, out = document.getElementById('out')!;
 const btn = (label: string, fn: () => void) => { const b = document.createElement('button'); b.textContent = label; b.onclick = fn; bar.append(b); return b; };
 const hint: Record<string, string> = { R: 'Resistor: click two holes (either order).', L: 'Inductor (henries, e.g. 10m): acts like a wire in DC; matters in the time and frequency graphs.', C: 'Capacitor: click two holes (open circuit in DC).', V: 'Battery: FIRST click = + (positive), SECOND click = − (ground).', LED: 'LED: FIRST click = A (anode, +), SECOND click = K (cathode, −).', D: 'Diode: FIRST click = A (anode), SECOND click = K (cathode, the striped end).', WIRE: 'Wire: click two holes to join them.', SELECT: 'Select: click a part to edit its value or move an end. To remove a part, use Erase.', ERASE: 'Eraser: click, or drag across, a part to remove the whole part.', IC: 'Chip: pick a part in the gallery, then click a hole. DIP chips straddle the centre gap with pin 1 at the clicked column (bottom-left); transistors (TO-92) sit in 3 holes of the clicked row, left to right.' };
@@ -101,6 +118,10 @@ btn('Run DC', () => run()).classList.add('run');
 btn('Clear', () => { parts.length = 0; redraw(); out.textContent = 'Cleared.'; });
 btn('−', () => applyZoom(zi - 1)).title = 'Zoom out';
 btn('+', () => applyZoom(zi + 1)).title = 'Zoom in';
+const fxBtn = btn('3D', () => setLook(!fx, tilt)), tiltBtn = btn('Tilt', () => setLook(true, !tilt)); // 3D look and board tilt (Tilt switches the 3D look on too)
+fxBtn.title = '3D look: shading, shadows, metal pins and resistor colour bands'; tiltBtn.title = 'Tilt the board back for a perspective view';
+for (const b of [fxBtn, tiltBtn]) { b.classList.add('fx'); b.setAttribute('aria-pressed', 'false'); }
+fxBtn.classList.toggle('on', fx); fxBtn.setAttribute('aria-pressed', String(fx)); tiltBtn.classList.toggle('on', tilt); tiltBtn.setAttribute('aria-pressed', String(tilt));
 function erasePart(p: Part) { // the eraser removes the WHOLE part, like the eraser in Paint removes what it touches
   const i = parts.indexOf(p); if (i < 0) return;
   parts.splice(i, 1); if (p === sel) { sel = null; selEnd = null; }
@@ -180,8 +201,9 @@ function drawDigit(cx: number, cy: number, lit: number[] = []) { // 7-segment gl
 }
 function drawTO92(p: Extract<Part, { kind: 'IC' }>) { // flat face over the three holes, pin names on the holes
   const xy = p.pins.map(h => pos.get(h)!), x0 = xy[0][0] - 10, x1 = xy[xy.length - 1][0] + 10, y = xy[0][1];
-  const body = add('rect', { x: x0, y: y - 11, width: x1 - x0, height: 22, rx: 9, fill: '#1b1b1b', stroke: p === sel ? '#2f81f7' : '#000', 'stroke-width': 2, 'pointer-events': 'none' }, layer);
+  const body = add('rect', { x: x0, y: y - 11, width: x1 - x0, height: 22, rx: 9, fill: fx ? 'url(#fx-ic)' : '#1b1b1b', stroke: p === sel ? '#2f81f7' : '#000', 'stroke-width': 2, 'pointer-events': 'none' }, layer);
   eraseable(body, p); selectable(body, p);
+  if (fx) add('path', { d: `M${x0 + 8} ${y - 8.5} H${x1 - 8}`, stroke: '#fff', 'stroke-opacity': 0.28, 'stroke-width': 2, 'stroke-linecap': 'round', 'pointer-events': 'none' }, layer);
   xy.forEach(([x], i) => { add('text', { x, y: y + 4, 'font-size': 11, 'text-anchor': 'middle', fill: '#eee', 'font-family': 'Arial', 'pointer-events': 'none' }, layer).textContent = COMPONENTS[p.ref].pins[i].name; });
   add('text', { x: (x0 + x1) / 2, y: y - 14, 'font-size': 8, 'text-anchor': 'middle', fill: '#aaa', 'pointer-events': 'none' }, layer).textContent = p.ref + (isPot(p) ? ` ${p.value}%` : '');
 }
@@ -189,10 +211,12 @@ function drawIC(p: Extract<Part, { kind: 'IC' }>, segs?: number[]) {
   if (!COMPONENTS[p.ref].package.startsWith('DIP')) return drawTO92(p);
   const xy = p.pins.map(h => pos.get(h)!), n = xy.length, xs = xy.map(q => q[0]), x0 = Math.min(...xs) - 9, x1 = Math.max(...xs) + 9;
   const yTop = xy[n - 1][1] + 9, yBot = xy[0][1] - 9; // between row 5 (pins n/2+1..n) and row 6 (pins 1..n/2)
-  const body = add('rect', { x: x0, y: yTop, width: x1 - x0, height: yBot - yTop, rx: 3, fill: '#222', stroke: p === sel ? '#2f81f7' : '#000', 'stroke-width': 2, 'pointer-events': 'none' }, layer);
+  if (fx) xy.forEach(([x, y]) => { const up = y < (yTop + yBot) / 2; add('rect', { x: x - 2.4, y: up ? y : yBot - 1, width: 4.8, height: up ? yTop + 1 - y : y - yBot + 1, rx: 1, fill: 'url(#fx-leg)', stroke: '#6a6a6a', 'stroke-width': 0.5, 'pointer-events': 'none' }, layer); }); // metal legs run from the body to the holes
+  const body = add('rect', { x: x0, y: yTop, width: x1 - x0, height: yBot - yTop, rx: 3, fill: fx ? 'url(#fx-ic)' : '#222', stroke: p === sel ? '#2f81f7' : '#000', 'stroke-width': 2, 'pointer-events': 'none' }, layer);
   eraseable(body, p); selectable(body, p);
   add('path', { d: `M${x0} ${(yTop + yBot) / 2 - 6} a6 6 0 0 1 0 12`, fill: '#555' }, layer); // notch marks the pin-1 end
-  xy.forEach(([x, y]) => add('circle', { cx: x, cy: y, r: 4, fill: '#b8b8b8' }, layer));
+  if (fx) add('path', { d: `M${x0 + 4} ${yTop + 1.6} H${x1 - 4}`, stroke: '#fff', 'stroke-opacity': 0.3, 'stroke-width': 1.6, 'stroke-linecap': 'round', 'pointer-events': 'none' }, layer);
+  xy.forEach(([x, y]) => add('circle', { cx: x, cy: y, r: 4, fill: fx ? 'url(#fx-pin)' : '#b8b8b8', stroke: fx ? '#555' : 'none', 'stroke-width': 0.6 }, layer));
   if (COMPONENTS[p.ref].model.type === 'led7') { drawDigit((x0 + x1) / 2, (yTop + yBot) / 2, segs); add('text', { x: x0 + 14, y: yTop + 9, 'font-size': 7, fill: '#aaa', 'pointer-events': 'none' }, layer).textContent = p.ref; }
   else add('text', { x: (x0 + x1) / 2, y: (yTop + yBot) / 2 + 4, 'font-size': 12, 'text-anchor': 'middle', fill: '#eee', 'font-family': 'Arial', 'pointer-events': 'none' }, layer).textContent = p.ref;
   add('text', { x: xy[0][0], y: yBot - 3, 'font-size': 8, 'text-anchor': 'middle', fill: '#aaa' }, layer).textContent = '1';
@@ -205,6 +229,24 @@ function drawSwitch(p: Part, x1: number, y1: number, x2: number, y2: number): SV
   const hit = add('line', { x1, y1, x2, y2, stroke: 'transparent', 'stroke-width': 18, 'stroke-linecap': 'round', 'pointer-events': tool === 'ERASE' ? 'none' : 'stroke', style: tool === 'ERASE' ? '' : 'cursor:pointer' }, layer);
   hit.addEventListener('click', () => { if (tool === 'ERASE') return; (p as { value: number }).value = open ? 1 : 0; redraw(); out.textContent = `Switch ${open ? 'closed' : 'open'}.`; if (live) run(); });
   return hit;
+}
+function shine(p: Extract<Part, { pins: string[] }>, x1: number, y1: number, x2: number, y2: number) { // makes a flat line look like a round body: colour bands, highlight, shade, metal ends
+  const dx = x2 - x1, dy = y2 - y1, L = Math.hypot(dx, dy) || 1, ux = dx / L, uy = dy / L, w = p.kind === 'WIRE' ? 3 : 8;
+  let nx = uy, ny = -ux; if (ny > 0 || (ny === 0 && nx > 0)) { nx = -nx; ny = -ny; } // normal pointing "up" the screen: light comes from the top
+  const seg = (o: number, a: number, b: number, at: Record<string, string | number>) => add('line', { x1: x1 + ux * a + nx * o, y1: y1 + uy * a + ny * o, x2: x1 + ux * b + nx * o, y2: y1 + uy * b + ny * o, 'pointer-events': 'none', ...at }, layer);
+  const cb = p.kind === 'R' ? bands(p.value) : null;
+  if (cb && L > 18) cb.forEach((c, i) => { const t = L * (0.3 + 0.12 * i + (i === 3 ? 0.08 : 0)); seg(0, t, t, { stroke: c, 'stroke-width': 2, 'stroke-linecap': 'butt' }); add('line', { x1: x1 + ux * t - nx * 4, y1: y1 + uy * t - ny * 4, x2: x1 + ux * t + nx * 4, y2: y1 + uy * t + ny * 4, stroke: c, 'stroke-width': 2.2, 'pointer-events': 'none' }, layer); });
+  const inset = w / 2 + 1;
+  seg(w * 0.22, inset, L - inset, { stroke: '#fff', 'stroke-opacity': 0.5, 'stroke-width': w * 0.26, 'stroke-linecap': 'round' });
+  seg(-w * 0.3, inset, L - inset, { stroke: '#000', 'stroke-opacity': 0.24, 'stroke-width': w * 0.34, 'stroke-linecap': 'round' });
+  if (p.kind !== 'WIRE') [[x1, y1], [x2, y2]].forEach(([x, y]) => add('circle', { cx: x, cy: y, r: 3, fill: 'url(#fx-pin)', stroke: '#555', 'stroke-width': 0.5, 'pointer-events': 'none' }, layer));
+}
+function setLook(f: boolean, t: boolean) { // 3D look on/off and board tilt; keeps LEDs and displays lit if a run was active
+  fx = f; tilt = t && f; svg.classList.toggle('fx3d', fx); svg.classList.toggle('tilt', tilt);
+  if (fx) layer.setAttribute('filter', 'url(#fx-sh)'); else layer.removeAttribute('filter');
+  fxBtn.classList.toggle('on', fx); fxBtn.setAttribute('aria-pressed', String(fx)); tiltBtn.classList.toggle('on', tilt); tiltBtn.setAttribute('aria-pressed', String(tilt));
+  try { localStorage.setItem('vb.fx', JSON.stringify({ fx, tilt })); } catch { /* ignore */ }
+  if (live) run(); else redraw();
 }
 function redraw(glow = new Map<Part, number>(), segs = new Map<Part, number[]>()) {
   save();
@@ -222,6 +264,7 @@ function redraw(glow = new Map<Part, number>(), segs = new Map<Part, number[]>()
     const pick = tool === 'SELECT' && selEnd === null;
     if (p === sel) add('line', { x1, y1, x2, y2, stroke: '#2f81f7', 'stroke-width': 16, 'stroke-linecap': 'round', opacity: 0.35 }, layer);
     const ln = p.kind === 'SW' ? drawSwitch(p, x1, y1, x2, y2) : add('line', { x1, y1, x2, y2, stroke: colors[p.kind], 'stroke-width': p.kind === 'WIRE' ? 3 : 8, 'stroke-linecap': 'round', opacity: p.kind === 'LED' ? 0.35 + (glow.get(p) ?? 0) * 0.65 : 1, 'pointer-events': pick ? 'stroke' : 'none', style: pick ? 'cursor:pointer' : '' }, layer);
+    if (fx) shine(p, x1, y1, x2, y2);
     if (pick) ln.addEventListener('click', ev => { ev.stopPropagation(); select(p); });
     const pol = p.kind === 'V' ? ['+', '−'] : p.kind === 'LED' || p.kind === 'D' || p.kind === 'ZD' || p.kind === 'SD' ? ['A', 'K'] : p.kind === 'CLK' ? ['OUT', 'GND'] : null; // A = anode, K = cathode
     pol?.forEach((t, i) => add('text', { x: i ? x2 : x1, y: (i ? y2 : y1) - 11, 'font-size': 11, 'font-weight': 'bold', 'text-anchor': 'middle', fill: t === '+' ? '#c1121f' : t === '−' ? '#1d4ed8' : '#222', stroke: '#f3efe2', 'stroke-width': 3, 'paint-order': 'stroke' }, layer).textContent = t);
