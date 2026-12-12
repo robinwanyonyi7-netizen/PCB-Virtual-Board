@@ -51,6 +51,7 @@ add('defs', {}).innerHTML = BENCH_DEFS + `<filter id="fx-sh" filterUnits="userSp
   + `<radialGradient id="fx-hole" cx=".5" cy=".42" r=".55"><stop offset="0" stop-color="#000"/><stop offset=".7" stop-color="#1b1b1b"/><stop offset="1" stop-color="#555"/></radialGradient>`
   + `<linearGradient id="fx-board" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fff" stop-opacity=".6"/><stop offset=".1" stop-color="#fff" stop-opacity="0"/><stop offset=".86" stop-color="#000" stop-opacity="0"/><stop offset="1" stop-color="#000" stop-opacity=".14"/></linearGradient>`;
 const slotHits = drawTable({ add, fx, W, H }, svg); // wooden table, rubber bench mat and the six bench slots (under the breadboard)
+const benchSlotRects = Array.from({ length: SLOTS }, (_, i) => slotRect(W, H, i));
 add('rect', { x: 4, y: 4, width: W - 8, height: H - 8, rx: 10, fill: '#f3efe2', stroke: '#b9b09a', 'stroke-width': 2 });
 add('rect', { x: 5, y: 5, width: W - 10, height: H - 10, rx: 9, fill: 'url(#fx-board)', stroke: 'rgba(255,255,255,.75)', 'stroke-width': 1.5, class: 'fxonly', 'pointer-events': 'none' }); // bevelled plastic edge
 add('rect', { x: X0 - 1, y: MY0 + 4 * P + 14, width: (COLS - 1) * P + 2, height: 2 * P - 20, fill: '#d8d2bf' }); // centre gap
@@ -195,13 +196,68 @@ function placeBench(ref: string, slot = -1) {
   if (slotUsed(slot)) { out.textContent = '⚠ That bench slot is taken. Pick an empty one.'; return; }
   parts.push({ kind: 'IC', ref, pins: benchPins(ref, slot), value: 0 });
   redraw(); setTool('WIRE');
-  out.textContent = `Placed ${ref} on the bench (slot ${slot + 1}). Now use WIRE: click one of its terminals, then a breadboard hole (or another terminal).`;
+  out.textContent = `Placed ${ref} on the bench (slot ${slot + 1}). Now use WIRE: click one of its terminals, then a breadboard hole (or another terminal). Drag the part to move it to another slot.`;
 }
 function moveBench(p: Extract<Part, { kind: 'IC' }>, slot: number) {
   if (slotUsed(slot, p)) { out.textContent = '⚠ That bench slot is taken.'; return; }
   const map = new Map(p.pins.map((h, i) => [h, `b:${slot}:${i}`])); // wires keep following the terminals
   parts.forEach(q => { q.pins = q.pins.map(h => map.get(h) ?? h) as typeof q.pins; });
   redraw(); out.textContent = `Moved ${p.ref} to bench slot ${slot + 1}.`;
+}
+// drag a bench part (transformer, speaker) to another slot: grab its body, drop it on any slot (an occupied slot is refused)
+function draggableBench(body: SVGElement, group: SVGElement, p: Extract<Part, { kind: 'IC' }>) {
+  if (tool === 'ERASE') return;
+  body.setAttribute('pointer-events', 'all'); body.style.cursor = 'grab'; body.style.touchAction = 'none';
+  body.addEventListener('pointerdown', ev => {
+    if (ev.button !== 0) return;
+    const m = svg.getScreenCTM(); if (!m) return;
+    const det = m.a * m.d - m.b * m.c;
+    if (!Number.isFinite(det) || Math.abs(det) < Number.EPSILON) return;
+    const sx = ev.clientX, sy = ev.clientY, from = benchSlot(p.pins[0]); let moved = false, target = from;
+    const toSvg = (cx: number, cy: number) => {
+      const x = cx - m.e, y = cy - m.f;
+      return { x: (m.d * x - m.c * y) / det, y: (m.a * y - m.b * x) / det };
+    };
+    const a = toSvg(sx, sy);
+    const slotAt = (x: number, y: number) => {
+      for (let i = 0; i < benchSlotRects.length; i++) {
+        const r = benchSlotRects[i];
+        if (x >= r.x && x <= r.x + r.w && y >= r.y && y <= r.y + r.h) return i;
+      }
+      return -1;
+    };
+    let marked = -1;
+    const mark = (s: number) => {
+      const next = s !== from && s >= 0 ? s : -1;
+      if (next === marked) return;
+      if (marked >= 0) slotHits[marked].setAttribute('stroke', 'none');
+      marked = next;
+      if (marked >= 0) {
+        slotHits[marked].setAttribute('stroke-width', '3');
+        slotHits[marked].setAttribute('stroke', slotUsed(marked, p) ? 'rgba(255,107,107,.8)' : 'rgba(120,230,150,.9)');
+      }
+    };
+    body.setPointerCapture(ev.pointerId);
+    const mv = (e: PointerEvent) => {
+      if (!moved && Math.hypot(e.clientX - sx, e.clientY - sy) < 6) return;
+      moved = true; body.style.cursor = 'grabbing';
+      const q = toSvg(e.clientX, e.clientY); group.setAttribute('transform', `translate(${q.x - a.x} ${q.y - a.y})`);
+      target = slotAt(q.x, q.y); mark(target);
+    };
+    const finish = (e: PointerEvent, cancelled: boolean) => {
+      body.removeEventListener('pointermove', mv); body.removeEventListener('pointerup', up); body.removeEventListener('pointercancel', cancel);
+      body.releasePointerCapture?.(e.pointerId); mark(-1);
+      body.style.cursor = 'grab';
+      if (cancelled) { group.removeAttribute('transform'); return; }
+      if (!moved) return;
+      const swallow = (c: Event) => { c.stopPropagation(); c.preventDefault(); }; body.addEventListener('click', swallow, { capture: true, once: true }); setTimeout(() => body.removeEventListener('click', swallow, true), 0);
+      if (target >= 0 && target !== from && !slotUsed(target, p)) { moveBench(p, target); if (live) run(); }
+      else { group.removeAttribute('transform'); if (target >= 0 && target !== from) out.textContent = '⚠ That bench slot is taken.'; }
+    };
+    const up = (e: PointerEvent) => finish(e, false);
+    const cancel = (e: PointerEvent) => finish(e, true);
+    body.addEventListener('pointermove', mv); body.addEventListener('pointerup', up); body.addEventListener('pointercancel', cancel);
+  });
 }
 slotHits.forEach(el => el.addEventListener('click', () => {
   const s = +el.getAttribute('data-slot')!;
@@ -284,7 +340,7 @@ function redraw(glow = new Map<Part, number>(), segs = new Map<Part, number[]>()
   parts.forEach(p => {
     if (p.kind === 'IC' && isBenchHole(p.pins[0])) { // a part on the table
       const b = drawBenchPart({ add, fx, W, H }, benchLayer, p.ref, p.pins, glow.get(p) ?? 0, p === sel);
-      eraseable(b.body, p); selectable(b.body, p);
+      eraseable(b.body, p); selectable(b.body, p); draggableBench(b.body, b.group, p);
       b.hits.forEach(h => h.el.addEventListener('click', ev => { ev.stopPropagation(); click(h.id); }));
       return;
     }

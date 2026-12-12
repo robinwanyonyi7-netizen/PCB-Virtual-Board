@@ -8,7 +8,7 @@ export const RELEASES: Release[] = [
     items: [
       { head: 'A table under the board', text: 'The breadboard now sits on a wooden lab table, with a rubber bench mat and six slots in front of it.' },
       { head: 'Transformers and speakers on the bench', text: 'Pick a transformer or the new SPK8 / SPK4 speaker in the chip gallery and it lands on the next free slot, with big terminal posts. Use WIRE to connect a post to a breadboard hole.' },
-      { head: 'Move, erase, listen', text: 'Select a bench part and click an empty slot to move it (wires follow). Erase removes it with its wires. A speaker shakes and shows sound waves after Run DC, and warns if you overload it.' },
+      { head: 'Move, erase, listen', text: 'Drag a bench part to any empty slot to move it (wires follow; the slot lights green when it is free). Erase removes it with its wires. A speaker shakes and shows sound waves after Run DC, and warns if you overload it.' },
     ],
     newParts: ['SPK8', 'SPK4'],
   },

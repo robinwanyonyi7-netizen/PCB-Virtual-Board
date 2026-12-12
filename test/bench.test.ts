@@ -59,6 +59,35 @@ describe('lab bench in the app', () => {
     expect(saved().map(p => [p.ref, p.pins[0]])).toEqual([['TRF230-12CT', 'b:0:0'], ['SPK8', 'b:1:0']]);
     expect(posts().length).toBe(5 + 2); expect(out()).toContain('Placed SPK8 on the bench (slot 2)');
   });
+  it('drags bench parts through the SVG transform and cancels interrupted drags', async () => {
+    const { svg, pick, saved } = await boot();
+    pick('SPK8');
+    const matrix = { a: 1.7, b: 0.2, c: 0.3, d: 1.4, e: 100, f: 80 };
+    Object.defineProperty(svg, 'getScreenCTM', { value: () => matrix });
+    const drag = (from: number, to: number, end = 'pointerup') => {
+      const body = svg.querySelector('circle[r="13"]')!.closest('g')!.firstElementChild as SVGElement;
+      Object.defineProperty(body, 'setPointerCapture', { value: vi.fn() });
+      Object.defineProperty(body, 'releasePointerCapture', { value: vi.fn() });
+      const center = (slot: number) => {
+        const r = slotRect(W, H, slot), x = r.x + r.w / 2, y = r.y + r.h / 2;
+        return { x: matrix.a * x + matrix.c * y + matrix.e, y: matrix.b * x + matrix.d * y + matrix.f };
+      };
+      const dispatch = (type: string, x: number, y: number) => {
+        const event = new Event(type, { bubbles: true });
+        Object.defineProperties(event, { button: { value: 0 }, clientX: { value: x }, clientY: { value: y }, pointerId: { value: 1 } });
+        body.dispatchEvent(event);
+      };
+      const start = center(from), finish = center(to);
+      dispatch('pointerdown', start.x, start.y);
+      dispatch('pointermove', finish.x, finish.y);
+      dispatch(end, finish.x, finish.y);
+    };
+
+    drag(0, 2);
+    expect(saved()[0].pins[0]).toBe('b:2:0');
+    drag(2, 4, 'pointercancel');
+    expect(saved()[0].pins[0]).toBe('b:2:0');
+  });
   it('wires a bench terminal to a breadboard hole, and erasing the bench part takes its wires with it', async () => {
     const { svg, q, pick, posts, holes, click, saved } = await boot();
     pick('SPK8'); q('WIRE').click();
