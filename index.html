@@ -79,6 +79,9 @@
       var(--mask-0); box-shadow:inset 0 2px 14px rgba(0,0,0,.45); }
   #app svg { filter:drop-shadow(0 12px 20px rgba(0,0,0,.55)); }
   /* 3D look (src/main.ts): extra shading layers only show when the 3D look is on; Tilt leans the board back in perspective */
+  #app svg .bn-boardsh { display:none; } #app svg.fx3d .bn-boardsh { display:inline; filter:url(#bn-board-sh); }
+  #app svg .bn-vib { animation:bn-vib .09s linear infinite alternate; transform-box:fill-box; transform-origin:center; } @keyframes bn-vib { to { transform:scale(1.045); } }
+  #app svg .bn-slot { cursor:default; }
   #app svg .fxonly { display:none; } #app svg.fx3d .fxonly { display:inline; }
   #app svg.tilt { transform:perspective(1500px) rotateX(16deg); transform-origin:50% 100%; }
   #app svg { transition:transform .35s ease; }

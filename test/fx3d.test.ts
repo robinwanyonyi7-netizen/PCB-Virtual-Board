@@ -1,4 +1,4 @@
-// @vitest-environment jsdom
+ // @vitest-environment jsdom
 import { describe, it, expect } from 'vitest';
 import { bands, BAND_COLORS as C } from '../src/fx';
 

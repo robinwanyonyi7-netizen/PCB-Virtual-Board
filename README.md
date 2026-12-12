@@ -28,3 +28,5 @@ Browser-based breadboard simulator: place parts on a realistic 830-style board, 
 - **Known simplifications:** simple switching models for logic (no propagation delay beyond one time step); 4511 latch-enable pin not modelled; regulators cannot sink current and have no current limit; op-amps have no slew limit or input offset.
 
 **Looks:** the 3D button under the zoom buttons switches the shaded 3D look (shadows, metal pins, resistor colour bands, sunken holes) on or off, and Tilt leans the board back in perspective. Both choices are remembered in the browser.
+
+**Transformers:** TRF230-6/9/12/15/24, TRF120-12 and the centre-tapped TRF230-6CT/9CT/12CT (pins P1, P2, S1, CT, S2) are coupled windings in the main solver: an ideal turns ratio plus winding resistance, so the secondary can drive rectifiers, filter capacitors and regulators and sags under load. Windings are isolated; the primary needs an AC source (mains neutral becomes ground). No core loss, magnetising current or saturation.

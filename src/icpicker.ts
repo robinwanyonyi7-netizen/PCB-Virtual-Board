@@ -51,9 +51,14 @@ function transformer(names: string[]) { // two coils either side of an iron core
   return legs(names, 56, 70, 16) + `<rect x="44" y="8" width="72" height="48" rx="4" fill="#3a3f47" stroke="#1f2328" stroke-width="1.5"/>${coil(62, 1)}${coil(98, 0)}<line x1="78" y1="16" x2="78" y2="50" stroke="#aaa" stroke-width="2"/><line x1="82" y1="16" x2="82" y2="50" stroke="#aaa" stroke-width="2"/>`;
 }
 
+function speaker(names: string[]) { // square frame with the cone, two posts below
+  return `<rect x="46" y="6" width="68" height="56" rx="6" fill="#3a3f47" stroke="#1f2328" stroke-width="1.5"/><circle cx="80" cy="34" r="22" fill="#111316"/><circle cx="80" cy="34" r="16" fill="#2b2e33" stroke="#555" stroke-width="1"/><circle cx="80" cy="34" r="6" fill="#17181b" stroke="#555"/>` + legs(names, 58, 80, 16);
+}
+
 function thumb(d: ComponentDef): string {
   const label = short(d), t = d.model.type, pk = d.package, names = d.pins.map(p => p.name);
-  const g = t === 'transformer' ? transformer(names)
+  const g = t === 'speaker' ? speaker(names)
+    : t === 'transformer' ? transformer(names)
     : t === 'relay' ? relay(label)
     : t === 'pot' ? pot(names)
     : t === 'led7' ? dip(10, '', { bh: 52, fill: '#111', extra: digit(W / 2, H / 2) })
@@ -77,9 +82,9 @@ export function initICPicker({ bar, select, chipTool, onPick }: PickerOpts) {
   Object.keys(COMPONENTS).filter(isSimulable).forEach(id => { const c = COMPONENTS[id].category; if (!byCat.has(c)) byCat.set(c, []); byCat.get(c)!.push(id); });
   const tile = (id: string) => {
     const d = COMPONENTS[id], info = IC_INFO[id];
-    const hay = [id, d.name, d.category, d.package, d.subtype, info?.what, info?.use, ...d.pins.map(p => p.name)].join(' ').toLowerCase();
+    const hay = [id, d.name, d.category, d.package, d.bench ? 'bench table' : '', d.subtype, info?.what, info?.use, ...d.pins.map(p => p.name)].join(' ').toLowerCase();
     return `<button type="button" class="icp-tile" data-id="${esc(id)}" data-hay="${esc(hay)}" aria-pressed="false">`
-      + `<span class="icp-img">${thumb(d)}</span><span class="icp-name">${esc(short(d))}${NEW_IDS.has(id) ? ' <em class="icp-new">New</em>' : ''}</span><span class="icp-pkg">${esc(d.package)}</span>`
+      + `<span class="icp-img">${thumb(d)}</span><span class="icp-name">${esc(short(d))}${NEW_IDS.has(id) ? ' <em class="icp-new">New</em>' : ''}</span><span class="icp-pkg">${d.bench ? 'Bench part · goes on the table' : esc(d.package)}</span>`
       + `<span class="icp-what">${esc(info?.what ?? d.subtype)}</span>`
       + (info ? `<span class="icp-use"><b>Used for:</b> ${esc(info.use)}</span>` : '') + `</button>`;
   };
@@ -90,21 +95,19 @@ export function initICPicker({ bar, select, chipTool, onPick }: PickerOpts) {
 
   const panel = document.createElement('section');
   panel.id = 'icpicker'; panel.hidden = true;
-  panel.innerHTML = `<div class="icp-head"><div class="icp-title">Choose a chip <span>Pick one, then click a hole on the board</span></div><div class="icp-search-wrap"><input type="search" class="icp-search" placeholder="Search chips: name, function, pin…" aria-label="Search chips" aria-describedby="icp-result-count" autocomplete="off" spellcheck="false"><span id="icp-result-count" class="icp-count" role="status" aria-live="polite"></span></div><button type="button" class="icp-x" aria-label="Close chip gallery" title="Close">✕</button></div><div class="icp-body">${sections}<p class="icp-none" hidden>No chips match. Try a shorter word, like "nor", "count" or "5 v".</p></div>`;
+  panel.innerHTML = `<div class="icp-head"><div>Choose a chip <span>Pick one, then click a hole on the board</span></div><input type="search" class="icp-search" placeholder="Search chips: name, function, pin…" aria-label="Search chips" autocomplete="off" spellcheck="false"><button type="button" class="icp-x" aria-label="Close" title="Close">✕</button></div><div class="icp-body">${sections}<p class="icp-none" hidden>No chips match. Try a shorter word, like "nor", "count" or "5 v".</p></div>`;
   bar.after(panel);
   const body = panel.querySelector<HTMLElement>('.icp-body')!;
   const tiles = [...panel.querySelectorAll<HTMLButtonElement>('.icp-tile')];
 
-  const search = panel.querySelector<HTMLInputElement>('.icp-search')!, none = panel.querySelector<HTMLElement>('.icp-none')!, count = panel.querySelector<HTMLElement>('.icp-count')!;
+  const search = panel.querySelector<HTMLInputElement>('.icp-search')!, none = panel.querySelector<HTMLElement>('.icp-none')!;
   const groups = [...panel.querySelectorAll<HTMLDetailsElement>('details')];
   const visible = () => tiles.filter(t => !t.hidden);
   const filter = () => { // every word typed must appear somewhere in the chip's name, description, use or pin names
     const words = search.value.toLowerCase().split(/\s+/).filter(Boolean);
     tiles.forEach(t => { t.hidden = !words.every(w => t.dataset.hay!.includes(w)); });
     groups.forEach(g => { const n = g.querySelectorAll('.icp-tile:not([hidden])').length; g.hidden = n === 0; if (words.length) g.open = true; g.querySelector('small')!.textContent = String(n); });
-    const n = visible().length;
-    none.hidden = n > 0;
-    count.textContent = words.length ? `${n} result${n === 1 ? '' : 's'}` : '';
+    none.hidden = visible().length > 0;
   };
   search.addEventListener('input', filter);
   search.addEventListener('keydown', e => {
@@ -119,7 +122,7 @@ export function initICPicker({ bar, select, chipTool, onPick }: PickerOpts) {
   const open = () => {
     panel.hidden = false; icBtn.setAttribute('aria-expanded', 'true'); refresh();
     const t = tiles.find(x => x.dataset.id === current); if (t) body.scrollTop = Math.max(0, t.offsetTop - 60);
-    search.focus({ preventScroll: true });
+    if (window.matchMedia?.('(pointer:fine)').matches) search.focus({ preventScroll: true }); // not on touch screens: it would pop the keyboard up over the gallery
   };
   const close = () => { search.value = ''; filter(); panel.hidden = true; icBtn.setAttribute('aria-expanded', 'false'); };
   const pick = (id: string) => {

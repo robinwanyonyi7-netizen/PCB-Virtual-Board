@@ -5,6 +5,7 @@ import { COMPONENTS, placeHoles, isSimulable } from './components';
 import { initICPicker } from './icpicker';
 import { initWhatsNew } from './whatsnew';
 import { bands } from './fx';
+import { DEFS as BENCH_DEFS, viewBox, drawTable, drawBenchPart, postXY, isBenchHole, isBenchRef, benchSlot, benchPin, slotRect, SLOTS } from './bench';
 import '@fontsource/barlow/latin-400.css'; import '@fontsource/barlow/latin-500.css'; import '@fontsource/barlow/latin-600.css'; // site fonts, bundled by Vite (no external requests)
 import '@fontsource/chakra-petch/latin-600.css'; import '@fontsource/chakra-petch/latin-700.css';
 const P = 22, X0 = 30, MY0 = 92, NS = 'http://www.w3.org/2000/svg';
@@ -19,7 +20,7 @@ let live = false; // once Run DC has been used, flipping a switch / moving a pot
 let sel: Part | null = null, selEnd: number | null = null; // Select tool: chosen part, and which end (0/1) is being moved
 const parts: Part[] = [];
 const svg = document.createElementNS(NS, 'svg');
-const W = X0 * 2 + (COLS - 1) * P, H = 412;
+const W = X0 * 2 + (COLS - 1) * P, H = 412, VB = viewBox(W, H); // board is W x H at the origin; the table around it and the bench below make the view VB
 // Each rail is split in two halves (columns 1-15 | 16-30): one rail hole per column, lined up with the grid.
 const railX = (i: number) => X0 + i * P;
 const railY = (rail: number) => (rail < 2 ? 30 + rail * P : 360 + (rail - 2) * P);
@@ -29,38 +30,37 @@ let zi = (() => {
   try { const v = localStorage.getItem('vb.zoom'); if (v !== null && Number.isInteger(+v) && +v >= 0 && +v < ZOOMS.length) return +v; } catch { /* ignore */ }
   return typeof matchMedia === 'function' && matchMedia('(pointer: coarse)').matches ? 3 : 1;
 })();
-svg.style.cssText = `display:block;margin:0 auto;height:auto;touch-action:manipulation;user-select:none;-webkit-user-select:none;width:${Math.round(W * ZOOMS[zi])}px`;
+svg.style.cssText = `display:block;margin:0 auto;height:auto;touch-action:manipulation;user-select:none;-webkit-user-select:none;width:${Math.round(VB.w * ZOOMS[zi])}px`;
 function applyZoom(i: number) { // zoom while keeping the same board point in the middle of the view
   const wrap = svg.parentElement!, old = svg.getBoundingClientRect().width || 1;
   const cx = (wrap.scrollLeft + wrap.clientWidth / 2) / old;
   zi = Math.max(0, Math.min(ZOOMS.length - 1, i));
-  svg.style.width = `${Math.round(W * ZOOMS[zi])}px`;
-  wrap.scrollLeft = cx * W * ZOOMS[zi] - wrap.clientWidth / 2;
+  svg.style.width = `${Math.round(VB.w * ZOOMS[zi])}px`;
+  wrap.scrollLeft = cx * VB.w * ZOOMS[zi] - wrap.clientWidth / 2;
   try { localStorage.setItem('vb.zoom', String(zi)); } catch { /* ignore */ }
 }
-svg.setAttribute('viewBox', `0 0 ${W} ${H}`); // scales with the page; holes always stay inside the board
+svg.setAttribute('viewBox', `${VB.x} ${VB.y} ${VB.w} ${VB.h}`); // scales with the page; holes stay on the board, bench terminals on the table below it
 document.getElementById('app')!.append(svg);
 const pos = new Map<string, [number, number]>();
 const add = (n: string, at: Record<string, string | number>, p: Element = svg) => { const e = document.createElementNS(NS, n); for (const k in at) e.setAttribute(k, String(at[k])); p.append(e); return e; };
 svg.classList.toggle('fx3d', fx); svg.classList.toggle('tilt', tilt);
-add('defs', {}).innerHTML = `<filter id="fx-sh" filterUnits="userSpaceOnUse" x="0" y="0" width="${W}" height="${H}"><feDropShadow dx="1.4" dy="3.2" stdDeviation="1.8" flood-color="#000" flood-opacity=".42"/></filter>`
+add('defs', {}).innerHTML = BENCH_DEFS + `<filter id="fx-sh" filterUnits="userSpaceOnUse" x="${VB.x}" y="${VB.y}" width="${VB.w}" height="${VB.h}"><feDropShadow dx="1.4" dy="3.2" stdDeviation="1.8" flood-color="#000" flood-opacity=".42"/></filter>`
   + `<linearGradient id="fx-ic" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#5d5d64"/><stop offset=".16" stop-color="#37373d"/><stop offset=".6" stop-color="#222226"/><stop offset="1" stop-color="#121214"/></linearGradient>`
   + `<radialGradient id="fx-pin" cx=".36" cy=".32" r=".8"><stop offset="0" stop-color="#fff"/><stop offset=".5" stop-color="#c8c8c8"/><stop offset="1" stop-color="#6f6f6f"/></radialGradient>`
   + `<linearGradient id="fx-leg" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#7d7d7d"/><stop offset=".45" stop-color="#f2f2f2"/><stop offset="1" stop-color="#8a8a8a"/></linearGradient>`
   + `<radialGradient id="fx-hole" cx=".5" cy=".42" r=".55"><stop offset="0" stop-color="#000"/><stop offset=".7" stop-color="#1b1b1b"/><stop offset="1" stop-color="#555"/></radialGradient>`
   + `<linearGradient id="fx-board" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fff" stop-opacity=".6"/><stop offset=".1" stop-color="#fff" stop-opacity="0"/><stop offset=".86" stop-color="#000" stop-opacity="0"/><stop offset="1" stop-color="#000" stop-opacity=".14"/></linearGradient>`;
-add('rect', { x: 6, y: 8, width: W - 12, height: H - 12, rx: 10, fill: '#9b927e', stroke: '#766f60', 'stroke-width': 1.5, class: 'fxonly', 'pointer-events': 'none' }); // exposed lower edge of the board
+const slotHits = drawTable({ add, fx, W, H }, svg); // wooden table, rubber bench mat and the six bench slots (under the breadboard)
 add('rect', { x: 4, y: 4, width: W - 8, height: H - 8, rx: 10, fill: '#f3efe2', stroke: '#b9b09a', 'stroke-width': 2 });
 add('rect', { x: 5, y: 5, width: W - 10, height: H - 10, rx: 9, fill: 'url(#fx-board)', stroke: 'rgba(255,255,255,.75)', 'stroke-width': 1.5, class: 'fxonly', 'pointer-events': 'none' }); // bevelled plastic edge
 add('rect', { x: X0 - 1, y: MY0 + 4 * P + 14, width: (COLS - 1) * P + 2, height: 2 * P - 20, fill: '#d8d2bf' }); // centre gap
 for (const [y1, y2] of [[railY(0) - 12, railY(1) + 12], [railY(2) - 12, railY(3) + 12]]) add('line', { x1: W / 2, x2: W / 2, y1, y2, stroke: '#b9b09a', 'stroke-width': 2, 'stroke-dasharray': '3 3' }); // marks the split between rail halves
-const layer = add('g', {});
+const layer = add('g', {}), benchLayer = add('g', {}); // layer: parts and wires on the board; benchLayer: parts on the table with their terminals
 const hole = (id: string, x: number, y: number) => {
   pos.set(id, [x, y]);
   const go = () => click(id);
   add('circle', { cx: x, cy: y, r: 11, fill: 'transparent', style: 'cursor:pointer' }).addEventListener('click', go); // big invisible tap target (half the hole pitch) for fingers
   add('circle', { cx: x, cy: y, r: 5, fill: '#333', 'pointer-events': 'none' }).addEventListener('click', go);
-  add('circle', { cx: x, cy: y, r: 6.1, fill: 'none', stroke: '#8b826c', 'stroke-opacity': 0.72, 'stroke-width': 1.2, class: 'fxonly', 'pointer-events': 'none' }); // raised lip around the socket
   add('circle', { cx: x, cy: y + 0.9, r: 5.6, fill: 'none', stroke: '#fff', 'stroke-opacity': 0.85, 'stroke-width': 1, class: 'fxonly', 'pointer-events': 'none' }); // light catching the lower rim
   add('circle', { cx: x, cy: y, r: 5, fill: 'url(#fx-hole)', class: 'fxonly', 'pointer-events': 'none' }); // sunken, shaded hole
 };
@@ -73,7 +73,7 @@ for (let r = 0; r < 10; r++) { const y = MY0 + r * P + (r > 4 ? 30 : 0) + 3; lab
 for (let rail = 0; rail < 4; rail++) for (const x of [12, W - 12]) { const t = add('text', { x, y: railY(rail) + 4, 'font-size': 12, 'font-weight': 'bold', 'text-anchor': 'middle', 'pointer-events': 'none', fill: rail % 2 ? '#1d4ed8' : '#c1121f' }); t.textContent = rail % 2 ? '−' : '+'; } // rail polarity signs (convention), both ends
 svg.append(layer); // re-append so parts/wires draw above the holes (SVG z-order = DOM order)
 layer.setAttribute('pointer-events', 'none');
-if (fx) layer.setAttribute('filter', 'url(#fx-sh)'); // soft shadow under every part // clicks still reach the holes underneath
+if (fx) { layer.setAttribute('filter', 'url(#fx-sh)'); benchLayer.setAttribute('filter', 'url(#fx-sh)'); } // soft shadow under every part // clicks still reach the holes underneath
 const bar = document.getElementById('bar')!, out = document.getElementById('out')!;
 const btn = (label: string, fn: () => void) => { const b = document.createElement('button'); b.textContent = label; b.onclick = fn; bar.append(b); return b; };
 const hint: Record<string, string> = { R: 'Resistor: click two holes (either order).', L: 'Inductor (henries, e.g. 10m): acts like a wire in DC; matters in the time and frequency graphs.', C: 'Capacitor: click two holes (open circuit in DC).', V: 'Battery: FIRST click = + (positive), SECOND click = − (ground).', LED: 'LED: FIRST click = A (anode, +), SECOND click = K (cathode, −).', D: 'Diode: FIRST click = A (anode), SECOND click = K (cathode, the striped end).', WIRE: 'Wire: click two holes to join them.', SELECT: 'Select: click a part to edit its value or move an end. To remove a part, use Erase.', ERASE: 'Eraser: click, or drag across, a part to remove the whole part.', IC: 'Chip: pick a part in the gallery, then click a hole. DIP chips straddle the centre gap with pin 1 at the clicked column (bottom-left); transistors (TO-92) sit in 3 holes of the clicked row, left to right.' };
@@ -99,6 +99,7 @@ Object.entries(COMPONENTS).filter(([id]) => isSimulable(id)).forEach(([id, d]) =
 Object.values(groups).forEach(grp => icSel.append(grp));
 bar.append(icSel);
 initICPicker({ bar, select: icSel, chipTool: bar.querySelectorAll('button')[tools.indexOf('IC')] as HTMLButtonElement, onPick: id => { // image gallery replaces the visible dropdown (icSel stays, hidden, as the value placeIC reads)
+  if (COMPONENTS[id].bench) { placeBench(id); return; } // transformers and speakers go straight onto the bench
   const d = COMPONENTS[id]; out.textContent = `${d.name} selected. ` + (d.package.startsWith('DIP') ? 'Click a main-board hole: pin 1 goes there and the chip straddles the centre gap.' : 'Click a main-board hole: its pins go in the next holes to the right, in the same row.');
 } });
 { const header = document.querySelector<HTMLElement>('header'); if (header) initWhatsNew(header); } // "What's new" pop-up + header button
@@ -108,7 +109,7 @@ bar.append(potIn);
 const isPot = (p: Part | null): p is Extract<Part, { kind: 'IC' }> => p?.kind === 'IC' && COMPONENTS[p.ref].model.type === 'pot';
 function showPot(p: Part | null) { potIn.style.display = isPot(p) ? '' : 'none'; if (isPot(p)) potIn.value = String(p.value); }
 potIn.addEventListener('input', () => { const p = sel; if (!isPot(p)) return; p.value = +potIn.value; redraw(); out.textContent = `${p.ref}: wiper at ${p.value}% from end A.`; if (live) run(); });
-const ioNote = (ref: string) => ({ gates: ' (supply)', opamp: ' (supply)', timer: ' (supply)', seq: ' (supply)', comparator: ' (supply)', regulator: ' (input)', pot: ' (A→wiper)', led7: ' (all segments)', bjt: ' (C→E)', mosfet: ' (D→S)', relay: ' (coil)', transformer: ' (primary)', planned: '' })[COMPONENTS[ref].model.type]; // what V and I mean for a chip row in Run DC
+const ioNote = (ref: string) => ({ gates: ' (supply)', opamp: ' (supply)', timer: ' (supply)', seq: ' (supply)', comparator: ' (supply)', regulator: ' (input)', pot: ' (A→wiper)', led7: ' (all segments)', bjt: ' (C→E)', mosfet: ' (D→S)', relay: ' (coil)', transformer: ' (primary)', speaker: ' (+→−)', planned: '' })[COMPONENTS[ref].model.type]; // what V and I mean for a chip row in Run DC
 const label = (p: Part) => (p.kind === 'IC' ? p.ref + (isPot(p) ? ` ${p.value}%` : '') : p.kind === 'SW' ? (p.value ? 'SW closed' : 'SW open') : p.kind + (p.value ? ' ' + p.value : ''));
 const eraserBtn = bar.querySelectorAll('button')[tools.indexOf('ERASE')];
 eraserBtn.title = 'Eraser'; eraserBtn.setAttribute('aria-label', 'Eraser');
@@ -155,19 +156,20 @@ document.addEventListener('keydown', e => {
 });
 function describe(id: string) { // plain-language hole name, so you can confirm a tap landed where you meant
   const [k, a, b] = id.split(':');
+  if (k === 'b') { const bp = parts.find(p => p.kind === 'IC' && p.pins.includes(id)); return `bench slot ${+a + 1}, ${bp && bp.kind === 'IC' ? COMPONENTS[bp.ref].pins[+b].name : 'terminal'}`; }
   return k === 'm' ? `column ${+a + 1}, row ${+b + 1}` : `${+a < 2 ? 'top' : 'bottom'} ${+a % 2 ? '−' : '+'} rail, column ${+b + 1}`;
 }
 function click(id: string) {
   if (tool === 'ERASE') return; // erasing is done by clicking / dragging over a part, not by its holes
   if (tool === 'SELECT') { // move the chosen end of the selected part (or the whole chip) to this hole
-    if (sel?.kind === 'IC') { moveIC(id); return; }
+    if (sel?.kind === 'IC') { if (isBenchRef(sel.ref)) { out.textContent = 'Bench parts move by clicking an empty bench slot. Use Erase to remove one.'; return; } moveIC(id); return; }
     if (sel && selEnd !== null) {
       if (sel.pins[1 - selEnd] === id) { out.textContent = '⚠ Both ends cannot be in the same hole.'; return; }
       sel.pins[selEnd] = id; selEnd = null; redraw(); out.textContent = `Moved the ${sel.kind}.`;
     }
     return;
   }
-  if (tool === 'IC') { placeIC(id); return; }
+  if (tool === 'IC') { if (isBenchRef(icSel.value)) { placeBench(icSel.value); return; } placeIC(id); return; }
   if (!first) { first = id; redraw(); out.textContent = `Start: ${describe(id)}. Now tap the second hole (Undo cancels).`; return; }
   if (first !== id) {
     let value = defaults[tool];
@@ -184,8 +186,32 @@ function moveIC(id: string) {
   if (parts.some(p => p !== c && p.kind === 'IC' && p.pins.some(h => holes.includes(h)))) { out.textContent = '⚠ That would overlap another part.'; return; }
   c.pins = holes; redraw(); out.textContent = `Moved ${c.ref}.`; if (live) run();
 }
+// ---- lab bench: bulky parts sit on the table in front of the breadboard and are wired to it from their terminals ----
+const benchPins = (ref: string, slot: number) => COMPONENTS[ref].pins.map((_, i) => `b:${slot}:${i}`);
+const slotUsed = (slot: number, except?: Part) => parts.some(p => p !== except && p.kind === 'IC' && isBenchHole(p.pins[0]) && benchSlot(p.pins[0]) === slot);
+function placeBench(ref: string, slot = -1) {
+  if (slot < 0) slot = [...Array(SLOTS).keys()].find(s => !slotUsed(s)) ?? -1;
+  if (slot < 0) { out.textContent = '⚠ The bench is full (6 parts). Erase one first.'; return; }
+  if (slotUsed(slot)) { out.textContent = '⚠ That bench slot is taken. Pick an empty one.'; return; }
+  parts.push({ kind: 'IC', ref, pins: benchPins(ref, slot), value: 0 });
+  redraw(); setTool('WIRE');
+  out.textContent = `Placed ${ref} on the bench (slot ${slot + 1}). Now use WIRE: click one of its terminals, then a breadboard hole (or another terminal).`;
+}
+function moveBench(p: Extract<Part, { kind: 'IC' }>, slot: number) {
+  if (slotUsed(slot, p)) { out.textContent = '⚠ That bench slot is taken.'; return; }
+  const map = new Map(p.pins.map((h, i) => [h, `b:${slot}:${i}`])); // wires keep following the terminals
+  parts.forEach(q => { q.pins = q.pins.map(h => map.get(h) ?? h) as typeof q.pins; });
+  redraw(); out.textContent = `Moved ${p.ref} to bench slot ${slot + 1}.`;
+}
+slotHits.forEach(el => el.addEventListener('click', () => {
+  const s = +el.getAttribute('data-slot')!;
+  if (tool === 'SELECT' && sel?.kind === 'IC' && isBenchRef(sel.ref)) moveBench(sel, s);
+  else if (tool === 'IC' && isBenchRef(icSel.value)) placeBench(icSel.value, s);
+}));
+function setTool(t: Tool) { (bar.querySelectorAll('button')[tools.indexOf(t)] as HTMLButtonElement).click(); }
 function placeIC(id: string) { // click = anchor hole; placeHoles decides which holes the part occupies
   const ref = icSel.value, holes = placeHoles(ref, id), d = COMPONENTS[ref];
+  if (d.bench) { placeBench(ref); return; }
   if (!holes || !holes.every(h => pos.has(h))) { out.textContent = '⚠ Click a main-board hole with room for the whole part to its right.'; return; }
   if (parts.some(p => p.kind === 'IC' && p.pins.some(h => holes.includes(h)))) { out.textContent = '⚠ That would overlap another part.'; return; }
   parts.push({ kind: 'IC', ref, pins: holes, value: d.model.type === 'pot' ? 50 : 0 }); // a pot starts with the wiper in the middle
@@ -243,15 +269,25 @@ function shine(p: Extract<Part, { pins: string[] }>, x1: number, y1: number, x2:
 }
 function setLook(f: boolean, t: boolean) { // 3D look on/off and board tilt; keeps LEDs and displays lit if a run was active
   fx = f; tilt = t && f; svg.classList.toggle('fx3d', fx); svg.classList.toggle('tilt', tilt);
-  if (fx) layer.setAttribute('filter', 'url(#fx-sh)'); else layer.removeAttribute('filter');
+  for (const l of [layer, benchLayer]) { if (fx) l.setAttribute('filter', 'url(#fx-sh)'); else l.removeAttribute('filter'); }
   fxBtn.classList.toggle('on', fx); fxBtn.setAttribute('aria-pressed', String(fx)); tiltBtn.classList.toggle('on', tilt); tiltBtn.setAttribute('aria-pressed', String(tilt));
   try { localStorage.setItem('vb.fx', JSON.stringify({ fx, tilt })); } catch { /* ignore */ }
   if (live) run(); else redraw();
 }
 function redraw(glow = new Map<Part, number>(), segs = new Map<Part, number[]>()) {
+  for (const k of [...pos.keys()]) if (k.startsWith('b:')) pos.delete(k); // bench terminals exist only while their part is on the bench
+  parts.forEach(p => { if (p.kind === 'IC' && isBenchHole(p.pins[0])) p.pins.forEach(h => pos.set(h, postXY(p.ref, benchSlot(h), benchPin(h), W, H))); });
+  for (let i = parts.length - 1; i >= 0; i--) if (!parts[i].pins.every(h => pos.has(h))) { if (parts[i] === sel) { sel = null; selEnd = null; } parts.splice(i, 1); } // wires left on an erased bench part go with it
+  if (first && !pos.has(first)) first = null;
   save();
-  layer.replaceChildren();
+  layer.replaceChildren(); benchLayer.replaceChildren();
   parts.forEach(p => {
+    if (p.kind === 'IC' && isBenchHole(p.pins[0])) { // a part on the table
+      const b = drawBenchPart({ add, fx, W, H }, benchLayer, p.ref, p.pins, glow.get(p) ?? 0, p === sel);
+      eraseable(b.body, p); selectable(b.body, p);
+      b.hits.forEach(h => h.el.addEventListener('click', ev => { ev.stopPropagation(); click(h.id); }));
+      return;
+    }
     if (p.kind === 'IC') { drawIC(p, segs.get(p)); return; }
     const [x1, y1] = pos.get(p.pins[0])!, [x2, y2] = pos.get(p.pins[1])!;
     if (tool === 'ERASE') { // fat invisible hit area so thin wires are easy to catch; click or drag over a part erases it
@@ -280,14 +316,16 @@ function redraw(glow = new Map<Part, number>(), segs = new Map<Part, number[]>()
 function run() {
   const nl = buildNetlist(parts), r = solve(nl.els, nl.nodes);
   live = true;
-  const glow = new Map<Part, number>(), segs = new Map<Part, number[]>();
+  const glow = new Map<Part, number>(), segs = new Map<Part, number[]>(), over: string[] = [];
   nl.parts.forEach((p, k) => {
     if (p.kind === 'LED') glow.set(p, Math.min(1, Math.max(0, r.i[k] / 0.02)));
+    const sm = p.kind === 'IC' ? COMPONENTS[p.ref].model : null;
+    if (sm?.type === 'speaker') { const w = r.i[k] * r.i[k] * sm.ohm; glow.set(p, Math.min(1, Math.sqrt(w / sm.watts))); if (w > sm.watts * 1.01) over.push(`${(p as { ref: string }).ref} is overloaded: ${w.toFixed(2)} W on a ${sm.watts} W speaker.`); }
     const el = nl.els[k]; if (p.kind === 'IC' && el.t === 'DA') segs.set(p, segCurrents(el, r.v).map(i => Math.min(1, Math.max(0, i / 0.01)))); // 10 mA = fully lit
   });
   redraw(glow, segs);
   const eng = (x: number) => (Math.abs(x) >= 1 ? x.toFixed(3) + ' ' : (x * 1e3).toFixed(3) + ' m');
-  out.textContent = [...nl.warnings.map(w => '⚠ ' + w), r.ok || !nl.els.length ? '' : '⚠ Did not converge / singular circuit.',
+  out.textContent = [...nl.warnings.map(w => '⚠ ' + w), ...over.map(w => '⚠ ' + w), r.ok || !nl.els.length ? '' : '⚠ Did not converge / singular circuit.',
     ...nl.parts.map((p, k) => `${label(p)}${p.kind === 'IC' ? ioNote(p.ref) : ''}: ${eng(r.i[k] ?? 0)}A, ${eng(r.v[nl.els[k].a] - r.v[nl.els[k].b])}V`)].filter(Boolean).join('\n');
 }
 
@@ -298,6 +336,11 @@ function load() {
   try {
     const raw = JSON.parse(localStorage.getItem(KEY) ?? '[]');
     if (!Array.isArray(raw)) return;
+    const okBench = (p: { kind?: string; ref?: unknown; pins?: unknown }) => {
+      if (p?.kind !== 'IC' || typeof p.ref !== 'string' || !isSimulable(p.ref) || !isBenchRef(p.ref) || !Array.isArray(p.pins) || p.pins.length !== COMPONENTS[p.ref].pins.length) return false;
+      const pins = p.pins as unknown[]; return pins.every((h, i) => typeof h === 'string' && /^b:[0-5]:\d+$/.test(h) && benchPin(h) === i && benchSlot(h) === benchSlot(pins[0] as string));
+    };
+    raw.forEach((p: { kind?: string; ref: string; pins: string[] }) => { if (okBench(p)) p.pins.forEach((h, i) => pos.set(h, postXY(p.ref, benchSlot(h), i, W, H))); }); // bench terminals must exist before the wires that use them are checked
     raw.forEach(p => { // keep only parts whose holes still exist on the current board layout
       if (p && p.kind === 'IC') { // chips: known model + one hole per datasheet pin
         if (typeof p.ref === 'string' && isSimulable(p.ref) && Array.isArray(p.pins) && p.pins.length === COMPONENTS[p.ref].pins.length && p.pins.every((h: unknown) => typeof h === 'string' && pos.has(h))) parts.push({ kind: 'IC', ref: p.ref, pins: [...p.pins], value: typeof p.value === 'number' ? p.value : 0 });
@@ -309,7 +352,7 @@ function load() {
     });
   } catch { /* corrupt data: start empty */ }
 }
-const short = (id: string) => { const [k, a, b] = id.split(':'); return k === 'm' ? `c${+a + 1}r${+b + 1}` : `${+a < 2 ? 'top' : 'bot'}${+a % 2 ? '−' : '+'}${+b + 1}`; };
+const short = (id: string) => { const [k, a, b] = id.split(':'); if (k === 'b') return `bench${+a + 1}.${+b + 1}`; return k === 'm' ? `c${+a + 1}r${+b + 1}` : `${+a < 2 ? 'top' : 'bot'}${+a % 2 ? '−' : '+'}${+b + 1}`; };
 const gRoot = document.getElementById('graph');
 if (gRoot) initGraph(gRoot, { parts: () => parts, label: p => `${label(p)} (${short(p.pins[0])} → ${short(p.pins[p.pins.length - 1])})` });
 load(); redraw();

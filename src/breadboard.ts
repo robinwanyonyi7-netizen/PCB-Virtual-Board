@@ -1,9 +1,10 @@
-// Board geometry + connectivity. Hole ids: "m:col:row" (row 0-9 = a-j) or "r:rail:idx" (rail 0-3).
+// Board geometry + connectivity. Hole ids: "m:col:row" (row 0-9 = a-j), "r:rail:idx" (rail 0-3), or "b:slot:pin" (a terminal of a part on the lab bench).
 import type { El, Wave } from './solver';
 import { icElement, tiedHoles } from './components';
 export const COLS = 30, RAIL_HOLES = 30; // per rail: 15 left half + 15 right half, one hole per column
 export const strip = (h: string) => {
   const [k, a, b] = h.split(':');
+  if (k === 'b') return `bench${a}_${b}`; // a terminal on the lab bench: its own net until a wire joins it to something
   return k === 'r' ? `rail${a}${+b < 15 ? 'L' : 'R'}` : // each rail is split into separate left/right halves
     `c${a}${+b < 5 ? 'T' : 'B'}`; // a-e joined, f-j joined (gap in the middle)
 };
@@ -19,14 +20,14 @@ export function buildNetlist(parts: Part[], wave?: Wave): Netlist { // wave appl
   parts.forEach(p => p.kind === 'WIRE' && parent.set(find(strip(p.pins[0])), find(strip(p.pins[1]))));
   parts.forEach(p => p.kind === 'IC' && tiedHoles(p).forEach(grp => grp.slice(1).forEach(h => parent.set(find(strip(h)), find(strip(grp[0])))))); // pins joined inside the part (a display's two COM pins)
   const warnings: string[] = [];
-  const bat = parts.find(p => p.kind === 'V');
-  if (!bat) warnings.push('No battery/source placed.');
+  const bat = parts.find(p => p.kind === 'V'), ref = bat ?? parts.find(p => p.kind === 'AC'); // a mains source on its own also sets the ground (its neutral)
+  if (!ref) warnings.push('No battery/source placed.');
   const ids = new Map<string, number>();
-  if (bat) ids.set(find(strip(bat.pins[1])), 0); // battery negative = ground (node 0)
+  if (ref) ids.set(find(strip(ref.pins[1])), 0); // battery negative (or mains neutral) = ground (node 0)
   const nodeOf = (h: string) => { const r = find(strip(h)); if (!ids.has(r)) ids.set(r, ids.size); return ids.get(r)!; };
   const els: El[] = [], used: Part[] = [];
   let src = -1;
-  if (bat) parts.forEach(p => {
+  if (ref) parts.forEach(p => {
     if (p.kind === 'WIRE') return;
     if (p.kind === 'IC') {
       const el = icElement(p, nodeOf);

@@ -16,7 +16,7 @@ export type El =
   | { t: 'F'; a: number; b: number; units: SeqUnit[]; rout?: number } // clocked chip (flip-flops, counters): a = Vcc, b = GND; see seq.ts
   | { t: 'T'; a: number; b: number; trig: number; thr: number; out: number; reset: number; ctrl: number; dis: number; vmin?: number; drop?: number; rhi?: number; rlo?: number; rdis?: number; iq?: number } // 555 timer: a = Vcc, b = GND
   | { t: 'REL'; a: number; b: number; com: number; no: number; nc: number; pullin?: number; dropout?: number; closed?: number }
-  | { t: 'XF'; a: number; b: number; c: number; d: number; n: number; rs?: number };
+  | { t: 'XF'; a: number; b: number; c: number; d: number; n: number; rs?: number; more?: { c: number; d: number; n: number; rs?: number }[] }; // transformer: primary a-b, secondary c-d (turns ratio n = primary:secondary, series resistance rs); `more` = extra secondary windings on the same core (a centre tap is two windings in series)
 export type GateFn = 'and' | 'or' | 'nand' | 'nor' | 'xor' | 'not' | 'add' | 'mux' | 'dec' | 'seg';
 const SEG7 = [0x3f, 0x06, 0x5b, 0x4f, 0x66, 0x6d, 0x7d, 0x07, 0x7f, 0x6f]; // 4511 digits 0-9 as segment bits a..g (bit 0 = a); 6 and 9 have their tails; 10-15 are blank
 /** One digital output. ins = input nodes. Options: bit = which adder bit (add: ins = A0..An-1, B0..Bn-1, Cin) or which decoder line (dec);
@@ -111,8 +111,34 @@ function gauss(A: number[][], z: number[]): number[] | null {
 }
 
 /** n = node count incl. ground (node 0). prev = previous node voltages and dt>0 enable capacitor companions. */
-export function solve(els: El[], n: number, prev?: number[], dt = 0, ctx: Ctx = {}): Result {
-  if (els.some(e => e.t === 'REL' || e.t === 'XF')) {
+interface SolvePlan {
+  N: number;
+  hasRelays: boolean;
+  vsRows: Map<number, number>;
+  xfBase: Map<number, number>;
+  xfWinds: Map<number, { c: number; d: number; n: number; rs?: number }[]>;
+}
+
+function buildSolvePlan(els: El[], n: number): SolvePlan {
+  const vsIdx = els.map((e, k) => (e.t === 'V' ? k : -1)).filter(k => k >= 0);
+  const vsRows = new Map(vsIdx.map((el, i) => [el, n - 1 + i]));
+  const xfBase = new Map<number, number>();
+  const xfWinds = new Map<number, { c: number; d: number; n: number; rs?: number }[]>();
+  let xfRows = 0, hasRelays = false;
+  els.forEach((e, k) => {
+    if (e.t === 'REL') hasRelays = true;
+    else if (e.t === 'XF') {
+      const winds = [{ c: e.c, d: e.d, n: e.n, rs: e.rs }, ...(e.more ?? [])];
+      xfWinds.set(k, winds);
+      xfBase.set(k, n - 1 + vsIdx.length + xfRows);
+      xfRows += winds.length;
+    }
+  });
+  return { N: n - 1 + vsIdx.length + xfRows, hasRelays, vsRows, xfBase, xfWinds };
+}
+
+function solveCompiled(els: El[], n: number, prev: number[] | undefined, dt: number, ctx: Ctx, plan: SolvePlan): Result {
+  if (plan.hasRelays) {
     const v = new Array(n).fill(0);
     const i = new Array(els.length).fill(0);
     const st = els.map((e) => (e.t === 'REL' ? [0] : [0]));
@@ -139,26 +165,11 @@ export function solve(els: El[], n: number, prev?: number[], dt = 0, ctx: Ctx = 
           setNode(e.nc, v[e.com] ?? 0);
         }
         i[k] = 0;
-      } else if (e.t === 'XF') {
-        const src = srcOf(e.a, e.b) ?? srcOf(e.c, e.d);
-        const primaryV = src ? srcValue(src, ctx.t ?? 0, ctx.pre) : 0;
-        const load = els.find((el): el is Extract<El, { t: 'R' }> => el.t === 'R' && ((el.a === e.c && el.b === e.d) || (el.a === e.d && el.b === e.c)))?.v ?? 1e3;
-        const rs = e.rs ?? 0;
-        const reflected = e.n * e.n * load;
-        const ip = primaryV / (rs + reflected);
-        const vpri = primaryV - ip * rs;
-        const vsec = vpri / e.n;
-        setNode(e.a, primaryV);
-        setNode(e.b, 0);
-        setNode(e.c, vsec);
-        setNode(e.d, 0);
-        i[els.indexOf(e)] = ip;
       }
     });
     return { v, i, ok: true, st };
   }
-  const vsIdx = els.map((e, k) => (e.t === 'V' ? k : -1)).filter(k => k >= 0);
-  const N = n - 1 + vsIdx.length;
+  const { N, vsRows, xfBase, xfWinds } = plan;
   const vd = els.map(() => 0);
   const vq = els.map(() => [0, 0]); // BJT linearisation point: junction voltages [Vbe, Vbc] (x -1 for a PNP)
   let x = new Array(N).fill(0), ok = false;
@@ -258,8 +269,17 @@ export function solve(els: El[], n: number, prev?: number[], dt = 0, ctx: Ctx = 
         if (e.out > 0) { A[e.out - 1][e.out - 1] += G; if (s === 1) { if (e.b > 0) A[e.out - 1][e.b - 1] -= G; z[e.out - 1] += G * e.vout; } else { if (e.a > 0) A[e.out - 1][e.a - 1] -= G; z[e.out - 1] -= G * (e.drop ?? 2); } }
         src(e.a, e.b, e.iq ?? 0); // quiescent current, input -> reference pin
       } else if (e.t === 'CP') { e.amps.forEach((am, j) => { if (gs[k][j] === 2) g(am.out, e.b, 1 / (e.rsat ?? 60)); }); // open collector: pulls low or lets go
+      } else if (e.t === 'XF') { // ideal transformer + winding resistance: Va - Vb = n (Vcd - rs * (-is)), with the primary drawing -is/n (power in = power out)
+        xfWinds.get(k)!.forEach((w, j) => {
+          const row = xfBase.get(k)! + j, add = (r: number, col: number, val: number) => { if (r > 0 && col >= 0) A[r - 1][col] += val; };
+          if (e.a > 0) A[row][e.a - 1] += 1; if (e.b > 0) A[row][e.b - 1] -= 1;
+          if (w.c > 0) A[row][w.c - 1] -= w.n; if (w.d > 0) A[row][w.d - 1] += w.n;
+          A[row][row] += w.n * (w.rs ?? 0);
+          add(w.c, row, 1); add(w.d, row, -1);          // is flows into the winding at c and out at d
+          add(e.a, row, -1 / w.n); add(e.b, row, 1 / w.n); // primary current into a
+        });
       } else if (e.t === 'V') {
-        const row = n - 1 + vsIdx.indexOf(k);
+        const row = vsRows.get(k)!;
         if (e.a > 0) { A[row][e.a - 1] += 1; A[e.a - 1][row] += 1; }
         if (e.b > 0) { A[row][e.b - 1] -= 1; A[e.b - 1][row] -= 1; }
         z[row] = srcValue(e, ctx.t ?? 0, ctx.pre);
@@ -291,7 +311,7 @@ export function solve(els: El[], n: number, prev?: number[], dt = 0, ctx: Ctx = 
       want.forEach((w, j) => { const d = w - vm[k][j]; delta = Math.max(delta, Math.abs(d)); vm[k][j] += Math.max(-1, Math.min(1, d)); });
     });
     x = xn;
-    ok = delta < 1e-9 && it > 0 && !changed;
+    ok = delta < 1e-7 && it > 0 && !changed; // 0.1 uV: tighter than that a diode bridge chatters at the floating-point noise and burns all 200 iterations
   }
   const v = [0, ...x.slice(0, n - 1)];
   const i = els.map((e, k) => {
@@ -318,7 +338,8 @@ export function solve(els: El[], n: number, prev?: number[], dt = 0, ctx: Ctx = 
     }
     if (e.t === 'F') { let o = 0; return e.units.reduce((sum, u) => sum + outNodes(u).reduce((s2, n) => (gs[k][o++] === 2 ? s2 + (v[e.a] - v[n]) / (e.rout ?? 50) : s2), 0), 0); } // supply current = outputs driven high
     if (e.t === 'G') return e.gates.reduce((s, gt, j) => (gs[k][j] === 2 ? s + (v[e.a] - v[gt.out]) / (e.rout ?? 50) : s), 0); // supply current = sum over outputs driven high
-    return -x[n - 1 + vsIdx.indexOf(k)];
+    if (e.t === 'XF') return xfWinds.get(k)!.reduce((sum, w, j) => sum - x[xfBase.get(k)! + j] / w.n, 0); // primary current into pin a
+    return -x[vsRows.get(k)!];
   });
   const st = els.map((e, k) => { // state to carry into the next time step
     if (e.t !== 'F') return [ts[k][0]];
@@ -328,15 +349,25 @@ export function solve(els: El[], n: number, prev?: number[], dt = 0, ctx: Ctx = 
   return { v, i, ok, st };
 }
 
+export function solve(els: El[], n: number, prev?: number[], dt = 0, ctx: Ctx = {}): Result {
+  return solveCompiled(els, n, prev, dt, ctx, buildSolvePlan(els, n));
+}
+
 /** Time-domain run (trapezoidal after a backward-Euler first step). Starts from the DC state with sources at their t=0- value. */
 export function transient(els: El[], n: number, tStop: number, steps: number) {
-  const dt = tStop / steps, t: number[] = [0];
-  let r = solve(els, n, undefined, 0, { t: 0, pre: true });
-  const iLof = (i: number[]) => i.map((x, k) => (els[k].t === 'L' || els[k].t === 'C' ? x : 0));
-  const v = [r.v], i = [r.i]; let iL = iLof(r.i), st = r.st;
+  const dt = tStop / steps, t = new Array<number>(steps + 1);
+  t[0] = 0;
+  const plan = buildSolvePlan(els, n);
+  let r = solveCompiled(els, n, undefined, 0, { t: 0, pre: true }, plan);
+  const dynamicIndices = els.map((e, k) => (e.t === 'L' || e.t === 'C' ? k : -1)).filter(k => k >= 0);
+  const iL = new Array(els.length).fill(0);
+  for (const k of dynamicIndices) iL[k] = r.i[k];
+  const v = new Array<number[]>(steps + 1), i = new Array<number[]>(steps + 1);
+  v[0] = r.v; i[0] = r.i; let st = r.st;
   for (let k = 1; k <= steps; k++) {
-    r = solve(els, n, v[k - 1], dt, { t: k * dt, iL, tr: k > 1, st }); st = r.st; // st carries 555 latches between steps
-    t.push(k * dt); v.push(r.v); i.push(r.i); iL = iLof(r.i);
+    r = solveCompiled(els, n, v[k - 1], dt, { t: k * dt, iL, tr: k > 1, st }, plan); st = r.st; // st carries 555 latches between steps
+    t[k] = k * dt; v[k] = r.v; i[k] = r.i;
+    for (const j of dynamicIndices) iL[j] = r.i[j];
   }
   return { t, v, i };
 }

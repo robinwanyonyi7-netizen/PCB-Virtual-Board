@@ -77,4 +77,16 @@ export const IC_INFO: Record<string, ICInfo> = {
   'TL072': { what: 'Dual op-amp with JFET inputs, low noise and high input impedance.', use: 'Audio preamps, filters and sample-and-hold buffers. Needs a supply of 7 V or more here.' },
   'AMS1117-3.3': { what: '3.3 V low-dropout regulator (about 1.1 V dropout), up to 800 mA.', use: 'Powering 3.3 V logic and microcontrollers from a 5 V rail. Pins are GND, OUT, IN.' },
   'LM78L05': { what: 'Fixed 5 V regulator in a small TO-92 package, up to 100 mA.', use: 'A steady 5 V for small logic or sensor circuits. Pins are OUT, GND, IN.' },
+  // --- Transformers ---
+  'TRF230-6': { what: 'Transformer that steps 230 V AC down to 6 V AC.', use: 'A small power supply for 5 V logic: follow it with a rectifier, a filter capacitor and a 7805.' },
+  'TRF230-9': { what: 'Transformer that steps 230 V AC down to 9 V AC.', use: 'Feeds a rectifier and filter to give about 12 V DC, enough for a 7805 or 7809.' },
+  'TRF230-15': { what: 'Transformer that steps 230 V AC down to 15 V AC.', use: 'Gives roughly 20 V DC after rectifying; good for a 12 V regulator or an LM317 supply.' },
+  'TRF230-24': { what: 'Transformer that steps 230 V AC down to 24 V AC.', use: 'Industrial and relay supplies; rectified it gives about 33 V DC, so check part ratings.' },
+  'TRF120-12': { what: 'Transformer that steps 120 V AC down to 12 V AC.', use: 'The 120 V mains version of the 12 V transformer (North America).' },
+  'TRF230-6CT': { what: 'Centre-tapped transformer, 230 V AC to 6-0-6 V AC. Pins: P1, P2, S1, CT, S2.', use: 'A full-wave rectifier with just two diodes: S1 and S2 go to the diodes, CT is the ground.' },
+  'TRF230-9CT': { what: 'Centre-tapped transformer, 230 V AC to 9-0-9 V AC. Pins: P1, P2, S1, CT, S2.', use: 'Two-diode full-wave supply, or a split supply of plus and minus about 12 V with four diodes.' },
+  'TRF230-12CT': { what: 'Centre-tapped transformer, 230 V AC to 12-0-12 V AC. Pins: P1, P2, S1, CT, S2.', use: 'Split supply of plus and minus about 16 V for op-amps, or a two-diode full-wave rectifier.' },
+  // --- Bench parts ---
+  'SPK8': { what: '8 ohm, 0.5 W loudspeaker. Sits on the lab bench; wire its two posts to the board.', use: 'Hear (or see) an oscillator, 555 or amplifier output. After Run DC the cone shakes in proportion to the power it gets.' },
+  'SPK4': { what: '4 ohm, 3 W loudspeaker. Sits on the lab bench; wire its two posts to the board.', use: 'Driving from a small amplifier; it takes more current than the 8 ohm one at the same voltage.' },
 };

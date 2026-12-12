@@ -4,6 +4,23 @@ export interface Release { version: string; date: string; title: string; items: 
 // Newest first. To announce an update: add an entry at the top (a new version string makes the pop-up appear again for everyone).
 export const RELEASES: Release[] = [
   {
+    version: '0.5.0', date: '12 Dec 2026', title: 'The lab bench',
+    items: [
+      { head: 'A table under the board', text: 'The breadboard now sits on a wooden lab table, with a rubber bench mat and six slots in front of it.' },
+      { head: 'Transformers and speakers on the bench', text: 'Pick a transformer or the new SPK8 / SPK4 speaker in the chip gallery and it lands on the next free slot, with big terminal posts. Use WIRE to connect a post to a breadboard hole.' },
+      { head: 'Move, erase, listen', text: 'Select a bench part and click an empty slot to move it (wires follow). Erase removes it with its wires. A speaker shakes and shows sound waves after Run DC, and warns if you overload it.' },
+    ],
+    newParts: ['SPK8', 'SPK4'],
+  },
+  {
+    version: '0.4.0', date: '11 Dec 2026', title: 'More transformers',
+    items: [
+      { head: '8 new transformers', text: '230 V to 6, 9, 15 and 24 V; a 120 V to 12 V; and centre-tapped 6-0-6, 9-0-9 and 12-0-12 V types with pins P1, P2, S1, CT, S2.' },
+      { head: 'Transformers now work in any circuit', text: 'The secondary can feed rectifiers, capacitors and regulators, and the voltage sags under load. Before, it only worked with a resistor load.' },
+    ],
+    newParts: ['TRF230-6', 'TRF230-9', 'TRF230-15', 'TRF230-24', 'TRF120-12', 'TRF230-6CT', 'TRF230-9CT', 'TRF230-12CT'],
+  },
+  {
     version: '0.3.0', date: '8 Dec 2026', title: 'A 3D look for the board',
     items: [
       { head: '3D look', text: 'Parts now have shading, soft shadows, metal pins and legs, and the holes look sunken. Use the 3D button under the zoom buttons to switch it on or off.' },

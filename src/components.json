@@ -5346,5 +5346,59 @@
    "iq_mA": 3,
    "note": "Regulator macro-model: output = reference pin + Vout while the input is at least the dropout voltage above it; below that the output follows the input minus the dropout. 0.1 ohm output resistance. No current limit, thermal shutdown or reverse conduction (it cannot sink current)."
   }
+ },
+ "SPK8": {
+  "name": "SPK8",
+  "category": "output",
+  "subtype": "57 mm loudspeaker, 8 ohm 0.5 W",
+  "package": "BENCH",
+  "bench": true,
+  "pins": [
+   {
+    "name": "SP+",
+    "role": "terminal"
+   },
+   {
+    "name": "SP−",
+    "role": "terminal"
+   }
+  ],
+  "params": {
+   "impedance_ohm": 8,
+   "power_W": 0.5
+  },
+  "model": {
+   "type": "speaker",
+   "ohm": 8,
+   "watts": 0.5,
+   "note": "Sits on the lab bench. For simulation it is a resistor of its rated impedance between the two posts. After Run DC the cone shakes and sound waves appear in proportion to the power it gets; a battery only makes it click in real life, so feed it from an amplifier or oscillator on the time graph. It is NOT protected: more than the rated watts is flagged as an overload."
+  }
+ },
+ "SPK4": {
+  "name": "SPK4",
+  "category": "output",
+  "subtype": "77 mm loudspeaker, 4 ohm 3 W",
+  "package": "BENCH",
+  "bench": true,
+  "pins": [
+   {
+    "name": "SP+",
+    "role": "terminal"
+   },
+   {
+    "name": "SP−",
+    "role": "terminal"
+   }
+  ],
+  "params": {
+   "impedance_ohm": 4,
+   "power_W": 3
+  },
+  "model": {
+   "type": "speaker",
+   "ohm": 4,
+   "watts": 3,
+   "note": "Sits on the lab bench. For simulation it is a resistor of its rated impedance between the two posts. After Run DC the cone shakes and sound waves appear in proportion to the power it gets; a battery only makes it click in real life, so feed it from an amplifier or oscillator on the time graph. It is NOT protected: more than the rated watts is flagged as an overload."
+  }
  }
 }
